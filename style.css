@@ -1,0 +1,57 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&display=swap');
+
+:root{--ink:#283c37;--paper:#f9f4e8;--line:#c8b99b;--green:#253c34;--rose:#924f59;--serif:'Cormorant Garamond',Georgia,serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;color:var(--ink);background:var(--paper);font:500 1.28rem/1.45 var(--serif)}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--rose);outline-offset:5px}
+.masthead{display:flex;justify-content:space-between;align-items:center;padding:.85rem clamp(1.25rem,6vw,6rem);border-bottom:1px solid var(--line);gap:1rem}
+.monogram{font-size:1.55rem;font-style:italic;white-space:nowrap;text-decoration:none}
+nav{display:flex;gap:clamp(.65rem,3vw,2.2rem);font-size:1rem}
+nav a{text-decoration:none}nav a:hover{text-decoration:underline}
+.hero{min-height:min(45rem,90svh);padding:clamp(2rem,6vw,6rem);display:grid;grid-template-columns:1.15fr 1fr;gap:clamp(2rem,7vw,7.5rem);align-items:center;max-width:95rem;margin:auto}
+.frame{padding:.68rem;border:1px solid var(--line);position:relative}
+.frame::after{content:'';position:absolute;inset:.28rem;border:1px solid var(--line);pointer-events:none}
+.art{aspect-ratio:1.2;background:#e8dfcb;overflow:hidden}
+.art img{width:100%;height:100%;display:block;object-fit:cover}
+.hero-copy{text-align:center}
+.eyebrow,.date{font:500 .84rem/1.6 Georgia,serif;letter-spacing:.13em;text-transform:uppercase}
+.eyebrow{color:var(--rose);margin:0 0 1.4rem}
+h1,h2,h3,p{margin-top:0}h1,h2,h3{font-weight:500}
+h1{font-size:clamp(4rem,8vw,8.4rem);line-height:.78;letter-spacing:-.055em;margin-bottom:1.7rem}
+h1 span,h1 em{display:block}
+h1 em{font-size:.44em;color:var(--rose);line-height:1.2;font-weight:500}
+.date{margin-bottom:1.8rem}
+.button{display:inline-block;background:var(--green);color:#fff9eb;border:1px solid transparent;text-decoration:none;padding:.75rem 1.5rem;line-height:1.2;transition:background .2s}
+.button:hover{background:#465c50}
+.section{text-align:center;padding:clamp(3.2rem,8vw,7rem) 1.25rem;scroll-margin-top:1.5rem}
+.section>p{max-width:34rem;margin:0 auto 1.25rem}
+h2{font-size:clamp(2.6rem,6vw,5.25rem);line-height:.95;margin-bottom:1.35rem}
+.letter{background:#eee3d2}
+.seal{display:grid;place-items:center;margin:0 auto 1.6rem;width:4rem;height:4rem;background:#9c5361;border:3px double #f1c7bb;color:#fff4ea;border-radius:49% 51% 47% 53%;font-style:italic;box-shadow:0 4px 8px #50212938}
+.signature{font-style:italic;font-size:1.65rem}
+.countdown{display:flex;justify-content:center;gap:clamp(.8rem,4vw,2.8rem);margin-top:2rem}
+.countdown div{min-width:3.3rem}
+.countdown strong,.countdown span{display:block}
+.countdown strong{font:500 2.2rem/1 var(--serif);font-variant-numeric:tabular-nums}
+.countdown span{font-size:1rem}
+.day ol{list-style:none;padding:0;max-width:35rem;margin:2.5rem auto 0;text-align:left}
+.day li{display:grid;grid-template-columns:4.7rem 1fr;gap:1rem;padding:1.1rem 0;border-top:1px solid var(--line)}
+.day li:last-child{border-bottom:1px solid var(--line)}
+.day time{color:var(--rose);font-size:1.5rem}
+.day h3,.day p{margin:0}.day h3{font-size:1.6rem}
+.venue,.reply{background:var(--green);color:#fff8e9}
+.venue .button,.reply .button{border-color:#e0cba5}
+.palette{padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:.9rem 1.5rem;margin:2rem auto 0}
+.palette li{font-size:1.05rem;width:7rem}
+.palette li::before{content:'';display:block;width:3.8rem;height:3.8rem;background:var(--swatch);border:1px solid #62574845;border-radius:50%;margin:0 auto .5rem}
+.demo{font-size:1rem;color:#efe2c6}
+footer{text-align:center;padding:2rem 1rem}footer p{margin:.25rem 0 0}
+@media(max-width:740px){.hero{grid-template-columns:1fr;padding:1.3rem 1.2rem 2.5rem;gap:1.7rem;max-width:36rem}.art{aspect-ratio:1.65}h1{font-size:clamp(3.4rem,13vw,6.8rem)}.eyebrow{margin-bottom:1.2rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media(prefers-reduced-motion:no-preference){
+  .letter.opening .seal{animation:unseal .65s ease-out both}
+  @keyframes unseal{from{transform:rotate(-25deg) scale(.7);opacity:.2}to{transform:none;opacity:1}}
+}
