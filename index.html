@@ -1,68 +1,16 @@
-<!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#f6efe0">
-<title>Анна и Михаил — свадебное приглашение</title>
-<link rel="stylesheet" href="style.css">
-<script src="invite.js" defer></script>
-</head>
-<body>
-<header class="masthead">
-  <a class="monogram" href="#top" aria-label="На главную" data-text="initials">А · М</a>
-  <nav aria-label="Разделы приглашения"><a href="#day">Программа</a><a href="#venue">Место</a><a href="#reply">Ответить</a></nav>
-</header>
-<main id="top">
-  <section class="hero" aria-labelledby="names">
-    <div class="frame"><div class="art"><img src="garden.jpg" alt="Акварельный сад с розами и старинной оранжереей"></div></div>
-    <div class="hero-copy">
-      <p class="eyebrow">Свадебное приглашение</p>
-      <h1 id="names"><span data-text="first">Анна</span><em>и</em><span data-text="second">Михаил</span></h1>
-      <p class="date" data-text="dateLabel">28 августа 2027</p>
-      <a class="button" href="#letter" id="open-letter">Открыть письмо</a>
-    </div>
-  </section>
-  <section class="letter section" id="letter">
-    <div class="seal" aria-hidden="true" data-text="initials">А · М</div>
-    <h2 tabindex="-1">Дорогие наши,</h2>
-    <p>Мы собираем самых близких за одним столом, чтобы отпраздновать нашу свадьбу. Очень хотим, чтобы этот августовский день вы провели с нами.</p>
-    <p class="signature">С любовью,<br><span data-text="couple">Анна и Михаил</span></p>
-    <div class="countdown" id="countdown" aria-label="До свадьбы" hidden>
-      <div><strong id="days">0</strong><span>дней</span></div>
-      <div><strong id="hours">00</strong><span>часов</span></div>
-      <div><strong id="minutes">00</strong><span>минут</span></div>
-      <div><strong id="seconds">00</strong><span>секунд</span></div>
-    </div>
-  </section>
-  <section class="day section" id="day">
-    <h2>Программа дня</h2>
-    <ol id="schedule">
-      <li><time>15:30</time><div><h3>Сбор гостей</h3><p>Бокал игристого и время для первых объятий.</p></div></li>
-      <li><time>16:30</time><div><h3>Церемония</h3><p>Обещания, кольца и самые близкие рядом.</p></div></li>
-      <li><time>17:30</time><div><h3>Ужин в саду</h3><p>Тосты, музыка и танцы под открытым небом.</p></div></li>
-    </ol>
-  </section>
-  <section class="venue section" id="venue">
-    <h2>Место встречи</h2>
-    <p class="signature" data-text="venue">Усадьба «Летний сад»</p>
-    <p data-text="address">Адрес площадки появится здесь.</p>
-    <a class="button" id="map" hidden>Открыть карту</a>
-  </section>
-  <section class="dress section">
-    <h2>Палитра вечера</h2>
-    <p>Если вам захочется поддержать настроение праздника, выбирайте мягкие природные оттенки.</p>
-    <ul class="palette" aria-label="Цвета дресс-кода">
-      <li style="--swatch:#c68f92">Пыльная роза</li><li style="--swatch:#a5a98b">Шалфей</li><li style="--swatch:#afbdc1">Дымчато-голубой</li><li style="--swatch:#e5d7bd">Шампань</li>
-    </ul>
-  </section>
-  <section class="reply section" id="reply">
-    <h2>Вы с нами?</h2>
-    <p>Пожалуйста, дайте знать до <span data-text="deadline">10 августа</span>, сможете ли вы приехать.</p>
-    <a class="button" id="rsvp" hidden>Ответить на приглашение</a>
-    <p id="demo" class="demo">Демонстрационная версия. Ссылка на анкету пока не добавлена.</p>
-  </section>
-</main>
-<footer><span class="monogram" data-text="initials">А · М</span><p data-text="dateLabel">28 августа 2027</p></footer>
-</body>
-</html>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Даниил и Милена · Свадебное приглашение</title><meta property="og:title" content="Даниил и Милена · 12 августа 2027"><meta property="og:description" content="Для вас — приглашение на свадьбу в Коко Лофт"><meta property="og:image" content="https://vitvitskaya0901-maker.github.io/wedding-invitation/art/venue.webp"><link rel="icon" href="monogram.svg"><link rel="preload" as="image" href="art/venue.webp"><link rel="stylesheet" href="style.css"><script defer src="wedding.js"></script><script defer src="main.js"></script></head><body>
+<div class="gate" id="gate"><button class="envelope" aria-label="Нажмите, чтобы открыть приглашение"><span class="insert">С любовью</span><span class="pocket"></span><span class="flap"></span><span class="wax">ДМ</span><span class="foryou">Для вас</span></button><span class="hint">Нажмите, чтобы открыть приглашение</span></div>
+<main inert><header><span>Wedding invitation</span><nav><a href="#place">Место</a><a href="#program">Программа</a><a href="#reply">Анкета</a></nav></header>
+<section class="hero"><div><span class="kicker">Wedding invitation</span><h1 tabindex="-1"></h1><p class="date"></p><p data-copy="intro"></p></div><img src="art/venue.webp" alt="Акварель стеклянной оранжереи Коко Лофт"></section>
+<section class="letter"><article><h2>Дорогие гости!</h2><p data-copy="letter"></p><i class="signature"></i></article></section>
+<section><h2 id="month"></h2><div id="calendar"></div><button id="ics">Добавить в календарь</button></section>
+<section class="album"><h2>Мы вдвоём</h2><div id="photos"></div></section>
+<section id="place" class="split"><div id="venuephoto"></div><article><small>Место торжества</small><h2 data-copy="venue"></h2><p data-copy="address"></p><a class="button" id="map">Как добраться</a></article></section>
+<section id="program"><h2>Программа дня</h2><p id="provisional">Ориентировочное расписание</p><ol></ol></section>
+<section class="fashion"><h2>Дресс-код</h2><p data-copy="dress"></p><div class="looks"><figure><img src="art/women.webp" loading="lazy" alt="Вечерние платья и ткани"><figcaption>Для неё</figcaption>Оливковый · бежевый · пудровый · пастельно-жёлтый</figure><figure><img src="art/men.webp" loading="lazy" alt="Костюмы и аксессуары"><figcaption>Для него</figcaption>Оливковый · бежевый · графитовый</figure></div></section>
+<section class="notes"><h2>Несколько пожеланий</h2><div id="notes"></div></section>
+<section id="reply"><h2>Анкета гостя</h2><p>Для того чтобы подготовиться к торжеству и обеспечить комфорт всем присутствующим, мы просим вас заполнить нашу анкету до <span data-copy="deadline"></span>.</p><button id="show" aria-expanded="false" aria-controls="form">Заполнить анкету</button>
+<form hidden id="form"><label>Впишите себя в нашу книгу сердец — ваше имя и фамилия (или имена)<input name="name" required maxlength="160" autocomplete="name" pattern=".*\S.*"></label><fieldset id="attendance"><legend>Согласны ли вы разделить с нами этот счастливый день?</legend></fieldset><label id="plus" hidden>Имя сопровождающего<input name="guest" maxlength="160"></label><fieldset id="drinks"><legend>Ваш выбор для поздравления и настроения</legend></fieldset><label>Чтобы ваш вечер был беззаботным, расскажите нам о том, чего стоит избегать в вашей тарелке. Мы всё учтём с любовью и заботой о вас.<textarea name="food" maxlength="500"></textarea></label><label>Дополнительные пожелания<textarea name="wishes" maxlength="500"></textarea></label><label hidden id="consent"><input type="checkbox" name="consent"><span></span></label><p id="mode"></p><button>Отправить анкету</button><output role="status"></output></form></section>
+<section class="clock"><h2>До нашей свадьбы</h2><div id="timer"></div><p id="target"></p></section>
+<section><h2>Организатор</h2><p>В случае возникновения вопросов обращайтесь к нашему свадебному организатору.</p><p data-copy="organizer"></p><div id="contacts"></div></section>
+<footer><img class="flower" src="art/flowers.webp" alt="" loading="lazy"><h2>С нетерпением ждём встречи с вами!</h2><i class="signature"></i><p id="numeric"></p><img width="66" src="monogram.svg" alt="Монограмма Д и М"><p><button id="music" disabled>Музыка пока недоступна</button></p></footer></main></body></html>
