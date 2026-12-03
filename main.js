@@ -28,8 +28,8 @@ $('.envelope').onclick=()=>{
 };
 function photo(key,alt) {
   const img=new Image();
-  img.src='art/'+key+'-1200.webp';
-  img.srcset='art/'+key+'-600.webp 600w, '+img.src+' 1200w';
+  img.src=''+key+'-1200.webp';
+  img.srcset=''+key+'-600.webp 600w, '+img.src+' 1200w';
   img.sizes='(max-width:700px) 90vw, 40vw';
   img.loading='lazy'; img.alt=alt;return img;
 }
@@ -56,7 +56,7 @@ $('#ics').onclick=()=>{
 };
 $('#provisional').hidden=w.scheduleConfirmed;
 for(const [time,title,body,image] of w.schedule){
- const li=document.createElement('li'),article=document.createElement('article'),img=new Image();img.src='art/'+image+'.webp';img.alt='';img.loading='lazy';article.append(element('small',time||'Время уточняется'),element('h3',title),element('p',body));li.append(img,article);$('ol').append(li);
+ const li=document.createElement('li'),article=document.createElement('article'),img=new Image();img.src=''+image+'.webp';img.alt='';img.loading='lazy';article.append(element('small',time||'Время уточняется'),element('h3',title),element('p',body));li.append(img,article);$('ol').append(li);
 }
 for(const [title,body] of w.notes){const article=document.createElement('article');article.append(element('h3',title),element('p',body));$('#notes').append(article)}
 for(const [name,url] of [['Telegram',w.telegram],['MAX',w.max]]){
