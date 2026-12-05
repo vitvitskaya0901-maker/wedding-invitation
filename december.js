@@ -16,58 +16,43 @@ $('#numeric').textContent=$('.date').textContent;
 for(const el of document.querySelectorAll('.signature')) el.textContent='С любовью, '+names;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const piano=$('#piano'), musicButton=$('#music');
-const configuredPlaylist=(Array.isArray(w.playlist)?w.playlist:[w.audio]).filter(src=>typeof src==='string' && src.trim()).map(src=>src.trim());
-// Пока локальные аудиофайлы загружаются в репозиторий, сохраняем работу исходной композиции.
-let playlist=configuredPlaylist.filter(src=>new URL(src,document.baseURI).origin!==location.origin);
+const playlist=(Array.isArray(w.playlist)?w.playlist:[]).filter(src=>typeof src==='string' && src.trim()).map(src=>src.trim());
 const musicVolume=.32;
-let track=playlist.length?Math.floor(Math.random()*playlist.length):0, failedTracks=0, wantsSound=true, musicStarted=false, switching=false;
+let track=playlist.length?Math.floor(Math.random()*playlist.length):0;
+let failedTracks=0,wantsSound=true,musicStarted=false;
 piano.loop=false;
 piano.volume=musicVolume;
-if(playlist.length)piano.src=playlist[track];
-Promise.all(configuredPlaylist.map(async src=>{
- try{
-  const url=new URL(src,document.baseURI);
-  if(url.origin!==location.origin)return src;
-  const response=await fetch(url,{method:'HEAD',cache:'no-cache'});
-  return response.ok && (response.headers.get('content-type')||'').includes('audio/')?src:null;
- }catch{return null;}
-})).then(results=>{
- const available=results.filter(Boolean);
- if(!available.length)return;
- const current=playlist[track];
- playlist=available;
- if(musicStarted && playlist.includes(current)){track=playlist.indexOf(current);return;}
- track=Math.floor(Math.random()*playlist.length);
- piano.src=playlist[track];
- if(musicStarted && wantsSound)playMusic();
-});
 function syncMusic(){
  const playing=!piano.paused && !piano.ended;
  musicButton.setAttribute('aria-pressed',String(playing));
  musicButton.setAttribute('aria-label',playing?'Выключить музыку':'Включить музыку');
 }
+function selectTrack(index){
+ piano.pause();
+ track=index;
+ piano.src=playlist[track];
+ piano.load();
+ piano.volume=musicVolume;
+}
+if(playlist.length)selectTrack(track);
 function playMusic(){
- if(!wantsSound || !playlist.length)return;
+ if(!wantsSound||!playlist.length)return;
  musicStarted=true;
- piano.play().catch(()=>{syncMusic()});
+ document.querySelectorAll('audio').forEach(audio=>{if(audio!==piano)audio.pause()});
+ piano.play().catch(()=>syncMusic());
 }
 function changeTrack(){
- if(!playlist.length)return;
- switching=true;
- track=(track+1)%playlist.length;
- piano.src=playlist[track];
- piano.volume=musicVolume;
- switching=false;
+ if(!playlist.length||!wantsSound)return;
+ selectTrack((track+1)%playlist.length);
  playMusic();
 }
-piano.addEventListener('play',()=>{failedTracks=0;syncMusic()});
+piano.addEventListener('playing',()=>{failedTracks=0;syncMusic();if(!wantsSound)piano.pause()});
 piano.addEventListener('pause',syncMusic);
-piano.addEventListener('ended',()=>{failedTracks=0;if(wantsSound)changeTrack();else syncMusic()});
+piano.addEventListener('ended',()=>{if(wantsSound)changeTrack();else syncMusic()});
 piano.addEventListener('error',()=>{
- if(!switching && musicStarted && wantsSound && ++failedTracks<playlist.length)changeTrack();
+ if(musicStarted&&wantsSound&&++failedTracks<playlist.length)changeTrack();
  else syncMusic();
 });
-// Мягкое затухание и нарастание, если браузер поддерживает управление громкостью.
 piano.addEventListener('timeupdate',()=>{
  if(!Number.isFinite(piano.duration)||piano.duration<=0)return;
  const fade=Math.min(1.2,piano.duration/3);
@@ -75,9 +60,17 @@ piano.addEventListener('timeupdate',()=>{
  try{piano.volume=musicVolume*gain}catch{}
 });
 musicButton.onclick=()=>{
- wantsSound=piano.paused || piano.ended;
- if(wantsSound){failedTracks=0;if(piano.error && playlist.length){piano.src=playlist[track]}playMusic()}else piano.pause();
+ if(wantsSound&&musicStarted){
+  wantsSound=false;
+  document.querySelectorAll('audio').forEach(audio=>audio.pause());
+  syncMusic();
+ }else{
+  wantsSound=true;failedTracks=0;
+  if(piano.error||piano.ended)selectTrack(track);
+  playMusic();
+ }
 };
+window.addEventListener('pagehide',()=>{wantsSound=false;piano.pause()});
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 $('.envelope').onclick=async()=>{
   playMusic();
