@@ -177,4 +177,4 @@ footer #numeric{font-size:clamp(26px,3.2vw,43px);font-weight:600;letter-spacing:
 #loader-skip{font:inherit;font-size:.55em;color:var(--olive);background:#fffaf0;border:1px solid var(--olive);border-radius:4px;padding:.55em 1.1em;cursor:pointer;text-shadow:none}
 #loader-skip:focus-visible{outline:2px solid var(--olive);outline-offset:4px}
 #loader.accelerated{transition:opacity .2s ease-out}#loader[hidden]{display:none!important}
-@media(prefers-reduced-motion:reduce){#photo-waterfall{display:none}#loader{transition:none}}
+@media(prefers-reduced-motion:reduce){#photo-waterfall{display:grid} .waterfall-strip{animation:none!important;transform:none} .waterfall-lane{transform:none} #loader{transition:none}}

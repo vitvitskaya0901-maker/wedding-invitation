@@ -197,7 +197,7 @@ const observer=typeof IntersectionObserver==='undefined'?{observe(){}}:new Inter
 document.querySelectorAll('figure,.notes article,ol li').forEach(el=>observer.observe(el));
 const loader=$('#loader'),progress=loader.querySelector('progress'),skip=$('#loader-skip'),waterfall=$('#photo-waterfall');
 const photos=Array.isArray(w.loaderPhotos)?w.loaderPhotos:[];
-if(!reduced.matches && photos.length){
+if(photos.length){
  const lanes=matchMedia('(max-width:600px)').matches?3:5;
  for(let lane=0;lane<lanes;lane++){
   const column=document.createElement('div');column.className='waterfall-lane';
@@ -218,7 +218,7 @@ if(!reduced.matches && photos.length){
  }
 }
 let loadingStart=performance.now(),loadingFrom=0,loadingValue=0;
-let loadingDuration=reduced.matches?100:Math.max(100,Number(w.loadingDurationMs)||18000);
+let loadingDuration=Math.max(100,Number(w.loadingDurationMs)||18000);
 $('.envelope').disabled=true;
 skip.addEventListener('click',()=>{loadingFrom=loadingValue;loadingStart=performance.now();loadingDuration=Math.max(50,Number(w.loadingSkipMs)||350);loader.classList.add('accelerated');skip.disabled=true;});
 function loadFrame(now){
