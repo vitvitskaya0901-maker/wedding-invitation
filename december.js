@@ -18,10 +18,10 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const piano=$('#piano'), musicButton=$('#music');
 const playlist=(Array.isArray(w.playlist)?w.playlist:[w.audio]).filter(src=>typeof src==='string' && src.trim()).map(src=>src.trim());
 const musicVolume=.32;
-let track=0, failedTracks=0, wantsSound=true, musicStarted=false, switching=false;
+let track=playlist.length?Math.floor(Math.random()*playlist.length):0, failedTracks=0, wantsSound=true, musicStarted=false, switching=false;
 piano.loop=false;
 piano.volume=musicVolume;
-if(playlist.length)piano.src=playlist[0];
+if(playlist.length)piano.src=playlist[track];
 function syncMusic(){
  const playing=!piano.paused && !piano.ended;
  musicButton.setAttribute('aria-pressed',String(playing));
@@ -195,14 +195,37 @@ form.onsubmit=async event=>{
 };
 const observer=typeof IntersectionObserver==='undefined'?{observe(){}}:new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('entered');observer.unobserve(e.target)}}));
 document.querySelectorAll('figure,.notes article,ol li').forEach(el=>observer.observe(el));
-const loader=$('#loader'), progress=loader.querySelector('progress'), started=performance.now();
+const loader=$('#loader'),progress=loader.querySelector('progress'),skip=$('#loader-skip'),waterfall=$('#photo-waterfall');
+const photos=Array.isArray(w.loaderPhotos)?w.loaderPhotos:[];
+if(!reduced.matches && photos.length){
+ const lanes=matchMedia('(max-width:600px)').matches?3:5;
+ for(let lane=0;lane<lanes;lane++){
+  const column=document.createElement('div');column.className='waterfall-lane';
+  column.style.setProperty('--fall-duration',(25+lane%3*4)+'s');
+  column.style.setProperty('--fall-delay',(-lane*4-3)+'s');
+  const strip=document.createElement('div');strip.className='waterfall-strip';
+  for(let copy=0;copy<2;copy++){
+   const group=document.createElement('div');group.className='waterfall-group';
+   const count=Math.ceil(photos.length/lanes)+2;
+   for(let i=0;i<count;i++){
+    const image=new Image();image.alt='';image.decoding='async';image.src=photos[(lane+i*lanes)%photos.length];
+    image.onerror=()=>{image.onerror=null;image.src='coast-600.webp';};
+    group.append(image);
+   }
+   strip.append(group);
+  }
+  column.append(strip);waterfall.append(column);
+ }
+}
+let loadingStart=performance.now(),loadingFrom=0,loadingValue=0;
+let loadingDuration=reduced.matches?100:Math.max(100,Number(w.loadingDurationMs)||18000);
 $('.envelope').disabled=true;
-const loadingDuration = reduced.matches ? 100 : w.loadingDurationMs;
+skip.addEventListener('click',()=>{loadingFrom=loadingValue;loadingStart=performance.now();loadingDuration=Math.max(50,Number(w.loadingSkipMs)||350);loader.classList.add('accelerated');skip.disabled=true;});
 function loadFrame(now){
- const value=Math.min(100,Math.floor((now-started)*100/loadingDuration));
- progress.value=value;loader.querySelector('strong').textContent=value+'%';
- if(value<100)requestAnimationFrame(loadFrame);
- else setTimeout(()=>{loader.classList.add('dissolve');musicButton.hidden=!playlist.length; setTimeout(()=>{loader.hidden=true;$('.envelope').disabled=false},reduced.matches?0:1000)},reduced.matches?0:250);
+ loadingValue=Math.min(100,loadingFrom+(100-loadingFrom)*Math.max(0,now-loadingStart)/loadingDuration);
+ const value=Math.floor(loadingValue);progress.value=value;loader.querySelector('strong').textContent=value+'%';
+ if(loadingValue<100)requestAnimationFrame(loadFrame);
+ else{skip.disabled=true;loader.classList.add('dissolve');musicButton.hidden=!playlist.length;setTimeout(()=>{loader.hidden=true;waterfall.replaceChildren();$('.envelope').disabled=false},reduced.matches?0:loader.classList.contains('accelerated')?200:1000);}
 }
 requestAnimationFrame(loadFrame);
 const reveal=typeof IntersectionObserver==='undefined'?{observe(el){el.classList.add('visible')}}:new IntersectionObserver(entries=>entries.forEach(entry=>{

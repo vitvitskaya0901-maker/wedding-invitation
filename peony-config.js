@@ -1,12 +1,15 @@
 const wedding = {
-  loadingDurationMs: 3250, // Длительность счётчика от 0 до 100%, в миллисекундах.
+  loadingDurationMs: 18000,
+  loadingSkipMs: 350,
+  loaderPhotos: Array.from({length:11},(_,i)=>'loader-photos/photo-'+String(i+1).padStart(2,'0')+'.webp'), // Длительность счётчика от 0 до 100%, в миллисекундах.
   names: ['Даниил','Милена'], date: '2027-08-12', time: '16:00', offset: '+03:00', zone: 'Europe/Moscow',
   venue: 'Коко Лофт', address: 'Московская область, Одинцовский городской округ, деревня Борки',
   map: 'https://yandex.ru/maps/-/CXgnRV-v',
   rsvpEndpoints: { dev: 'https://wedding-rsvp-dev.vitvitskaya0901.workers.dev/rsvp', prod: '' }, // HTTPS-адреса разных Cloudflare Workers, путь /rsvp
   playlist: [
     'https://invitationnemne.ru/music/mus88.mp3', // Исходная композиция
-    '', // Вторая композиция: укажите разрешённый MP3 или относительный путь к файлу
+    '', // Nat King Cole — L-O-V-E
+    '', // Michael Giacchino — Your Father Would Be Proud
   ],
   coordinatorTitle: 'Координатор',
   coordinatorDescription: 'В случае возникновения вопросов обращайтесь к нашему свадебному координатору — Александре',

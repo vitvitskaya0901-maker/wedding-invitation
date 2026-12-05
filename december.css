@@ -165,3 +165,16 @@ footer #numeric{font-size:clamp(26px,3.2vw,43px);font-weight:600;letter-spacing:
 #rsvp-setup a{text-decoration:underline;text-underline-offset:.15em}
 #consent{font-size:.82em;line-height:1.35}
 #form output{display:block;min-height:1.4em}
+
+/* Photo waterfall loader */
+#loader .loader-panel{position:relative;z-index:2;display:grid;justify-items:center;gap:.65em;width:min(90vw,660px);padding:clamp(20px,4vw,48px);background:#fff6e8ed;border:1px solid #9e956a59;border-radius:8px;box-shadow:0 12px 60px #51462a20;line-height:1.28;box-sizing:border-box}
+#photo-waterfall{position:absolute;inset:-12% 0;z-index:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:clamp(7px,1.8vw,22px);padding:0 1.8vw;overflow:hidden;pointer-events:none;opacity:.8}
+.waterfall-lane{height:100%;overflow:hidden;transform:rotate(-4deg);min-width:0}
+.waterfall-strip{display:flex;flex-direction:column;animation:dm-photo-fall var(--fall-duration) linear infinite;animation-delay:var(--fall-delay);will-change:transform}
+.waterfall-group{display:grid;gap:clamp(8px,2vw,24px);padding-bottom:clamp(8px,2vw,24px)}
+.waterfall-group img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border:4px solid #fff9ee;box-sizing:border-box;box-shadow:0 4px 14px #55452b25;border-radius:3px}
+@keyframes dm-photo-fall{from{transform:translateY(-50%)}to{transform:translateY(0)}}
+#loader-skip{font:inherit;font-size:.55em;color:var(--olive);background:#fffaf0;border:1px solid var(--olive);border-radius:4px;padding:.55em 1.1em;cursor:pointer;text-shadow:none}
+#loader-skip:focus-visible{outline:2px solid var(--olive);outline-offset:4px}
+#loader.accelerated{transition:opacity .2s ease-out}#loader[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){#photo-waterfall{display:none}#loader{transition:none}}
