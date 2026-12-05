@@ -16,18 +16,49 @@ $('#numeric').textContent=$('.date').textContent;
 for(const el of document.querySelectorAll('.signature')) el.textContent='С любовью, '+names;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const piano=$('#piano'), musicButton=$('#music');
-piano.volume=.32;
-if(w.audio) piano.src=w.audio;
-let wantsSound=true;
-function playMusic(){if(wantsSound && w.audio)piano.play().catch(()=>{syncMusic()});}
+const playlist=(Array.isArray(w.playlist)?w.playlist:[w.audio]).filter(src=>typeof src==='string' && src.trim()).map(src=>src.trim());
+const musicVolume=.32;
+let track=0, failedTracks=0, wantsSound=true, musicStarted=false, switching=false;
+piano.loop=false;
+piano.volume=musicVolume;
+if(playlist.length)piano.src=playlist[0];
 function syncMusic(){
- const playing=!piano.paused;
+ const playing=!piano.paused && !piano.ended;
  musicButton.setAttribute('aria-pressed',String(playing));
  musicButton.setAttribute('aria-label',playing?'Выключить музыку':'Включить музыку');
 }
-piano.addEventListener('play',syncMusic);
+function playMusic(){
+ if(!wantsSound || !playlist.length)return;
+ musicStarted=true;
+ piano.play().catch(()=>{syncMusic()});
+}
+function changeTrack(){
+ if(!playlist.length)return;
+ switching=true;
+ track=(track+1)%playlist.length;
+ piano.src=playlist[track];
+ piano.volume=musicVolume;
+ switching=false;
+ playMusic();
+}
+piano.addEventListener('play',()=>{failedTracks=0;syncMusic()});
 piano.addEventListener('pause',syncMusic);
-musicButton.onclick=()=>{wantsSound=piano.paused;if(wantsSound)playMusic();else piano.pause()};
+piano.addEventListener('ended',()=>{failedTracks=0;if(wantsSound)changeTrack();else syncMusic()});
+piano.addEventListener('error',()=>{
+ if(!switching && musicStarted && wantsSound && ++failedTracks<playlist.length)changeTrack();
+ else syncMusic();
+});
+// Мягкое затухание и нарастание, если браузер поддерживает управление громкостью.
+piano.addEventListener('timeupdate',()=>{
+ if(!Number.isFinite(piano.duration)||piano.duration<=0)return;
+ const fade=Math.min(1.2,piano.duration/3);
+ const gain=Math.max(0,Math.min(1,piano.currentTime/fade,(piano.duration-piano.currentTime)/fade));
+ try{piano.volume=musicVolume*gain}catch{}
+});
+musicButton.onclick=()=>{
+ wantsSound=piano.paused || piano.ended;
+ if(wantsSound){failedTracks=0;if(piano.error && playlist.length){piano.src=playlist[track]}playMusic()}else piano.pause();
+};
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 $('.envelope').onclick=async()=>{
   playMusic();
@@ -110,33 +141,58 @@ function choices(parent,name,type,values){
  values.forEach((value,i)=>{const label=document.createElement('label'),input=document.createElement('input');input.type=type;input.name=name;input.value=String(i);input.required=type==='radio';label.append(input,' '+value);parent.append(label)});
 }
 choices($('#attendance'),'attendance','radio',w.answers);choices($('#drinks'),'drinks','checkbox',w.drinks);
-form.onchange=()=>{const plus=form.elements.attendance.value==='1';$('#plus').hidden=!plus;form.elements.guest.disabled=!plus;form.elements.guest.required=plus};
+form.onchange=()=>{
+ const answer=form.elements.attendance.value,plus=answer==='1',declined=answer==='2';
+ $('#plus').hidden=!plus;
+ form.elements.guest.disabled=!plus;form.elements.guest.required=plus;
+ $('#drinks').hidden=declined;
+ $('#drinks').disabled=declined;
+ $('#food-question').hidden=declined;
+ form.elements.food.disabled=declined;
+};
 form.onchange();
 $('#consent span').textContent=w.consent;
-// Только явный HTTPS endpoint или одноимённая функция на Netlify.
+const isDev=/\/dev(?:\/|$)/.test(location.pathname);
+const stage=isDev?'dev':'prod';
 let endpoint='';
-try {if(w.endpoint && new URL(w.endpoint).protocol==='https:')endpoint=w.endpoint;}catch{}
-if(!endpoint && location.hostname.endsWith('.netlify.app'))endpoint='/.netlify/functions/rsvp';
-$('#show').hidden=!endpoint;
+try {
+ const candidate=new URL(w.rsvpEndpoints?.[stage]||'');
+ if(candidate.protocol==='https:' && !candidate.username && !candidate.password && candidate.pathname==='/rsvp')endpoint=candidate.href;
+}catch{}
+$('#show').hidden=false;
 $('#rsvp-setup').hidden=Boolean(endpoint);
+$('#rsvp-mode').textContent=isDev?'Демонстрационный режим: используйте только вымышленные данные. Ответы не отправляются.':'Автоматическая отправка пока не подключена. Сообщите о присутствии координатору.';
+const submitButton=form.querySelector('button[type="submit"]');
+if(!endpoint){
+ submitButton.textContent=isDev?'Проверить анкету':'Отправка пока недоступна';
+ submitButton.disabled=!isDev;
+}
+if(isDev && endpoint){
+ $('#rsvp-setup').hidden=false;
+ $('#rsvp-mode').textContent='Тестовая среда. Используйте только вымышленные данные.';
+}
 
 let submitting=false;
 form.onsubmit=async event=>{
-  event.preventDefault();
-  if(submitting || !endpoint || !form.reportValidity())return;
-  const data=new FormData(form),button=form.querySelector('button');
-  const payload={name:data.get('name').trim(),attendance:w.answers[Number(data.get('attendance'))],
-    guest:data.get('guest')||'',drinks:data.getAll('drinks').map(i=>w.drinks[Number(i)]),
-    food:data.get('food')||'',wishes:data.get('wishes')||'',consent:data.get('consent')==='on',website:data.get('website')||''};
-  submitting=true;button.disabled=true;status.textContent='Отправляем анкету…';
-  try{
-    const response=await fetch(endpoint,{method:'POST',signal:AbortSignal.timeout(15000),
-      headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    if(!response.ok || !(await response.json()).delivered)throw new Error();
-    form.reset();form.onchange();status.textContent='Спасибо! Ваш ответ успешно отправлен организаторам.';
-  }catch{
-    status.textContent='Сейчас отправка недоступна. Ваши ответы остались в форме. Попробуйте позже или свяжитесь с организатором.';
-  }finally{button.disabled=false;submitting=false}
+ event.preventDefault();
+ if(submitting || !form.reportValidity())return;
+ if(!endpoint){
+   status.textContent=isDev?'Анкета проверена. Это демонстрация — ответ не отправлен.':'Автоматическая отправка пока недоступна. Свяжитесь с координатором.';
+   return;
+ }
+ const data=new FormData(form);
+ const payload={name:data.get('name').trim(),attendance:w.answers[Number(data.get('attendance'))],
+   guest:data.get('guest')||'',drinks:data.getAll('drinks').map(i=>w.drinks[Number(i)]),
+   food:data.get('food')||'',wishes:data.get('wishes')||'',consent:data.get('consent')==='on',website:data.get('website')||''};
+ submitting=true;submitButton.disabled=true;status.textContent='Отправляем анкету…';
+ try{
+   const response=await fetch(endpoint,{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   if(!response.ok || !(await response.json()).delivered)throw new Error();
+   form.reset();form.onchange();
+   status.textContent=isDev?'Тестовый ответ успешно отправлен в тестовый чат.':'Спасибо! Ваш ответ успешно отправлен координатору.';
+ }catch{
+   status.textContent='Сейчас отправка недоступна. Ваши ответы остались в форме. Попробуйте позже или свяжитесь с координатором.';
+ }finally{submitting=false;submitButton.disabled=false}
 };
 const observer=typeof IntersectionObserver==='undefined'?{observe(){}}:new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('entered');observer.unobserve(e.target)}}));
 document.querySelectorAll('figure,.notes article,ol li').forEach(el=>observer.observe(el));
@@ -147,7 +203,7 @@ function loadFrame(now){
  const value=Math.min(100,Math.floor((now-started)*100/loadingDuration));
  progress.value=value;loader.querySelector('strong').textContent=value+'%';
  if(value<100)requestAnimationFrame(loadFrame);
- else setTimeout(()=>{loader.classList.add('dissolve');musicButton.hidden=!w.audio; setTimeout(()=>{loader.hidden=true;$('.envelope').disabled=false},reduced.matches?0:1000)},reduced.matches?0:250);
+ else setTimeout(()=>{loader.classList.add('dissolve');musicButton.hidden=!playlist.length; setTimeout(()=>{loader.hidden=true;$('.envelope').disabled=false},reduced.matches?0:1000)},reduced.matches?0:250);
 }
 requestAnimationFrame(loadFrame);
 const reveal=typeof IntersectionObserver==='undefined'?{observe(el){el.classList.add('visible')}}:new IntersectionObserver(entries=>entries.forEach(entry=>{
@@ -163,9 +219,6 @@ async function typesetHeadings() {
   metrics.font = '100px Ekaterina';
   const ns = 'http://www.w3.org/2000/svg';
   function line(text) {
-    if(text==='Организатор'){
-      const image=new Image();image.src='organizer-title.webp';image.alt='';image.className='organizer-ink';return image;
-    }
     const m = metrics.measureText(text);
     const x = -m.actualBoundingBoxLeft - 5, y = -m.actualBoundingBoxAscent - 5;
     const width = m.actualBoundingBoxRight - x + 5;

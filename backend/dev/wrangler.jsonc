@@ -1,0 +1,23 @@
+{
+  "name": "wedding-rsvp-dev",
+  "main": "../rsvp-worker.mjs",
+  "compatibility_date": "2026-04-23",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "RSVP_STAGE": "DEV"
+  },
+  "ratelimits": [
+    {
+      "name": "RSVP_LIMITER",
+      "namespace_id": "12701",
+      "simple": {
+        "limit": 8,
+        "period": 60
+      }
+    }
+  ],
+  "observability": {
+    "enabled": false
+  }
+}
