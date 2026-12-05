@@ -40,7 +40,7 @@ export default {
    !string(data.food,500)||!string(data.wishes,500)||!Array.isArray(data.drinks)||data.drinks.length>5||
    new Set(data.drinks).size!==data.drinks.length||!data.drinks.every(v=>drinks.includes(v))||
    (data.attendance===attendance[2]&&(data.drinks.length||data.food)))return reply(400,{delivered:false});
-  const lines=[env.RSVP_STAGE==='DEV'?'ТЕСТ · Свадебная анкета':'Свадебная анкета','Имя: '+data.name.trim(),'Присутствие: '+data.attendance];
+  const lines=['Свадебная анкета','Имя: '+data.name.trim(),'Присутствие: '+data.attendance];
   for(const [label,value] of [['Со мной',data.guest],['Напитки',data.drinks.join(', ')],['Питание',data.food],['Пожелания',data.wishes]])if(value.trim())lines.push(label+': '+value.trim());
   try{
    const response=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{

@@ -170,24 +170,18 @@ form.onchange=()=>{
  form.elements.food.disabled=declined;
 };
 form.onchange();
-const isDev=/\/dev(?:\/|$)/.test(location.pathname);
-const stage=isDev?'dev':'prod';
 let endpoint='';
 try {
- const candidate=new URL(w.rsvpEndpoints?.[stage]||'');
+ const candidate=new URL(w.rsvpEndpoint||'');
  if(candidate.protocol==='https:' && !candidate.username && !candidate.password && candidate.pathname==='/rsvp')endpoint=candidate.href;
 }catch{}
 $('#show').hidden=false;
 $('#rsvp-setup').hidden=Boolean(endpoint);
-$('#rsvp-mode').textContent=isDev?'Демонстрационный режим: используйте только вымышленные данные. Ответы не отправляются.':'Автоматическая отправка пока не подключена. Сообщите о присутствии координатору.';
+$('#rsvp-mode').textContent='Автоматическая отправка пока не подключена. Сообщите о присутствии координатору.';
 const submitButton=form.querySelector('button[type="submit"]');
 if(!endpoint){
- submitButton.textContent=isDev?'Проверить анкету':'Отправка пока недоступна';
- submitButton.disabled=!isDev;
-}
-if(isDev && endpoint){
- $('#rsvp-setup').hidden=false;
- $('#rsvp-mode').textContent='Тестовая среда. Используйте только вымышленные данные.';
+ submitButton.textContent='Отправка пока недоступна';
+ submitButton.disabled=true;
 }
 
 let submitting=false;
@@ -195,7 +189,7 @@ form.onsubmit=async event=>{
  event.preventDefault();
  if(submitting || !form.reportValidity())return;
  if(!endpoint){
-   status.textContent=isDev?'Анкета проверена. Это демонстрация — ответ не отправлен.':'Автоматическая отправка пока недоступна. Свяжитесь с координатором.';
+   status.textContent='Автоматическая отправка пока недоступна. Свяжитесь с координатором.';
    return;
  }
  const data=new FormData(form);
@@ -207,7 +201,7 @@ form.onsubmit=async event=>{
    const response=await fetch(endpoint,{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
    if(!response.ok || !(await response.json()).delivered)throw new Error();
    form.reset();form.onchange();
-   status.textContent=isDev?'Тестовый ответ успешно отправлен в тестовый чат.':'Спасибо! Ваш ответ успешно отправлен координатору.';
+   status.textContent='Спасибо! Ваш ответ успешно отправлен координатору.';
  }catch{
    status.textContent='Сейчас отправка недоступна. Ваши ответы остались в форме. Попробуйте позже или свяжитесь с координатором.';
  }finally{submitting=false;submitButton.disabled=false}

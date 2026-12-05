@@ -5,7 +5,7 @@ const wedding = {
   names: ['Даниил','Милена'], date: '2027-08-12', time: '16:00', offset: '+03:00', zone: 'Europe/Moscow',
   venue: 'Коко Лофт', address: 'Московская область, Одинцовский городской округ, деревня Борки',
   map: 'https://yandex.ru/maps/-/CXgnRV-v',
-  rsvpEndpoints: { dev: 'https://wedding-rsvp-dev.vitvitskaya0901.workers.dev/rsvp', prod: '' }, // HTTPS-адреса разных Cloudflare Workers, путь /rsvp
+  rsvpEndpoint: 'https://wedding-rsvp-dev.vitvitskaya0901.workers.dev/rsvp', // Общий рабочий обработчик для обеих страниц
   playlist: [
     'https://invitationnemne.ru/music/mus88.mp3', // Исходная композиция
     'music/nat-king-cole-love.mp3', // Nat King Cole — L-O-V-E
