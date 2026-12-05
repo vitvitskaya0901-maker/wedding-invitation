@@ -7,7 +7,7 @@ const wedding = {
   map: 'https://yandex.ru/maps/-/CXgnRV-v',
   rsvpEndpoint: 'https://wedding-rsvp-dev.vitvitskaya0901.workers.dev/rsvp', // Общий рабочий обработчик для обеих страниц
   playlist: [
-    // Исходная композиция временно отключена до получения локального MP3: https://invitationnemne.ru/music/mus88.mp3
+    'music/mus88.mp3', // Исходная композиция, локальный файл
     'music/nat-king-cole-love.mp3', // Nat King Cole — L-O-V-E
     'music/your-father-would-be-proud.mp3', // Michael Giacchino — Your Father Would Be Proud
   ],
