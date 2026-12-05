@@ -17,8 +17,9 @@ for(const el of document.querySelectorAll('.signature')) el.textContent='С лю
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const piano=$('#piano'), musicButton=$('#music');
 piano.volume=.32;
+if(w.audio) piano.src=w.audio;
 let wantsSound=true;
-function playMusic(){if(wantsSound)piano.play().catch(()=>{});}
+function playMusic(){if(wantsSound && w.audio)piano.play().catch(()=>{syncMusic()});}
 function syncMusic(){
  const playing=!piano.paused;
  musicButton.setAttribute('aria-pressed',String(playing));
@@ -33,7 +34,7 @@ $('.envelope').onclick=async()=>{
   const gate=$('#gate'),card=$('.hero>div'),sheet=$('.insert');
   $('.envelope').disabled=true;
   gate.classList.add('opening');
-  if(!reduced.matches){
+  try { if(!reduced.matches && typeof sheet.animate==='function'){
     document.body.classList.add('in-flight');
     await pause(1300);
     const start=sheet.getBoundingClientRect(),end=card.getBoundingClientRect();
@@ -48,8 +49,9 @@ $('.envelope').onclick=async()=>{
       {transform:'none'}
     ],{duration:1150,easing:'cubic-bezier(.34,.02,.22,1)',fill:'both'}).finished;
     card.querySelectorAll(':scope > *').forEach(el=>el.animate([{opacity:0},{opacity:1}],{duration:850,fill:'both'}));
+  } } catch { /* При сбое анимации приглашение всё равно откроется. */ } finally {
     document.body.classList.remove('in-flight');
-    paper.remove();
+    document.querySelectorAll('.flying-paper').forEach(el=>el.remove());
   }
   gate.hidden=true;
   $('main').inert=false;
@@ -65,14 +67,21 @@ function photo(key,alt) {
 
 $('#venuephoto').append(photo('loft','Стеклянный зал и центральная дорожка Коко Лофт'));
 $('#map').href=w.map;
-$('#month').textContent=format({month:'long',year:'numeric'}).replace(' г.','');
-$('#month').textContent='Наш август';
-for (const value of ['пн','вт','ср','чт','пт','сб','вс',9,10,11,12,13,14,15]) {
- const day=element('span',value);
- if(value===12) day.className='chosen';
+const address=$('#venue-address');
+const addressParts=w.address.split(', ');
+address.append(document.createTextNode(addressParts.slice(0,-1).join(', ')+','),document.createElement('br'),document.createTextNode(addressParts.at(-1)+', «'+w.venue+'»'));
+$('#rsvp-contact').href=w.telegram;
+$('#month').textContent='Наш '+format({month:'long'});
+const monday=new Date(date); monday.setUTCDate(date.getUTCDate()-((date.getUTCDay()+6)%7));
+for(const value of ['пн','вт','ср','чт','пт','сб','вс']) $('#calendar').append(element('span',value));
+for(let i=0;i<7;i++){
+ const dayDate=new Date(monday);dayDate.setUTCDate(monday.getUTCDate()+i);
+ const day=element('span',dayDate.getUTCDate());
+ day.setAttribute('aria-label',dayDate.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}));
+ if(dayDate.toISOString().slice(0,10)===w.date){day.className='chosen';day.setAttribute('aria-current','date');}
  $('#calendar').append(day);
 }
-const start=Date.parse(w.date+'T'+(w.time||'00:00')+':00'+w.offset);
+const start=Date.parse(w.date+'T'+(w.time||'16:00')+':00'+w.offset);
 for(const [time,title,body,image] of w.schedule){
  const li=document.createElement('li'),article=document.createElement('article');
  const illustration=document.createElement('div'),img=new Image();
@@ -101,42 +110,47 @@ function choices(parent,name,type,values){
  values.forEach((value,i)=>{const label=document.createElement('label'),input=document.createElement('input');input.type=type;input.name=name;input.value=String(i);input.required=type==='radio';label.append(input,' '+value);parent.append(label)});
 }
 choices($('#attendance'),'attendance','radio',w.answers);choices($('#drinks'),'drinks','checkbox',w.drinks);
-form.onchange=()=>{const plus=form.elements.attendance.value==='1';$('#plus').hidden=!plus;form.elements.guest.disabled=!plus};
-if(w.consent){$('#consent').hidden=false;$('#consent span').textContent=w.consent;form.elements.consent.required=true}
-// Pages and the static mirror do not run the delivery function.
-if (['vitvitskaya0901-maker.github.io','daniil-i-milena.metricebony5.chatgpt.site'].includes(location.hostname) && !window.rsvpEndpoint){
-  $('#show').hidden=true;$('#rsvp-setup').hidden=false;
-}
+form.onchange=()=>{const plus=form.elements.attendance.value==='1';$('#plus').hidden=!plus;form.elements.guest.disabled=!plus;form.elements.guest.required=plus};
+form.onchange();
+$('#consent span').textContent=w.consent;
+// Только явный HTTPS endpoint или одноимённая функция на Netlify.
+let endpoint='';
+try {if(w.endpoint && new URL(w.endpoint).protocol==='https:')endpoint=w.endpoint;}catch{}
+if(!endpoint && location.hostname.endsWith('.netlify.app'))endpoint='/.netlify/functions/rsvp';
+$('#show').hidden=!endpoint;
+$('#rsvp-setup').hidden=Boolean(endpoint);
+
 let submitting=false;
 form.onsubmit=async event=>{
   event.preventDefault();
-  if(submitting || !form.reportValidity())return;
+  if(submitting || !endpoint || !form.reportValidity())return;
   const data=new FormData(form),button=form.querySelector('button');
   const payload={name:data.get('name').trim(),attendance:w.answers[Number(data.get('attendance'))],
     guest:data.get('guest')||'',drinks:data.getAll('drinks').map(i=>w.drinks[Number(i)]),
-    food:data.get('food')||'',wishes:data.get('wishes')||''};
+    food:data.get('food')||'',wishes:data.get('wishes')||'',consent:data.get('consent')==='on',website:data.get('website')||''};
   submitting=true;button.disabled=true;status.textContent='Отправляем анкету…';
   try{
-    const response=await fetch(window.rsvpEndpoint||'/.netlify/functions/rsvp',{method:'POST',
+    const response=await fetch(endpoint,{method:'POST',signal:AbortSignal.timeout(15000),
       headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(!response.ok || !(await response.json()).delivered)throw new Error();
-    form.reset();form.onchange();status.textContent='Вы добавлены в список любимых гостей';
+    form.reset();form.onchange();status.textContent='Спасибо! Ваш ответ успешно отправлен организаторам.';
   }catch{
-    status.textContent='Сейчас отправка недоступна. Ваши ответы остались в форме. Попробуйте позже.';
+    status.textContent='Сейчас отправка недоступна. Ваши ответы остались в форме. Попробуйте позже или свяжитесь с организатором.';
   }finally{button.disabled=false;submitting=false}
 };
-const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('entered');observer.unobserve(e.target)}}));
+const observer=typeof IntersectionObserver==='undefined'?{observe(){}}:new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('entered');observer.unobserve(e.target)}}));
 document.querySelectorAll('figure,.notes article,ol li').forEach(el=>observer.observe(el));
 const loader=$('#loader'), progress=loader.querySelector('progress'), started=performance.now();
 $('.envelope').disabled=true;
+const loadingDuration = reduced.matches ? 100 : w.loadingDurationMs;
 function loadFrame(now){
- const value=Math.min(100,Math.floor((now-started)/(reduced.matches?1:26)));
+ const value=Math.min(100,Math.floor((now-started)*100/loadingDuration));
  progress.value=value;loader.querySelector('strong').textContent=value+'%';
  if(value<100)requestAnimationFrame(loadFrame);
- else setTimeout(()=>{loader.classList.add('dissolve');musicButton.hidden=false;playMusic(); setTimeout(()=>{loader.hidden=true;$('.envelope').disabled=false},reduced.matches?0:1000)},reduced.matches?0:250);
+ else setTimeout(()=>{loader.classList.add('dissolve');musicButton.hidden=!w.audio; setTimeout(()=>{loader.hidden=true;$('.envelope').disabled=false},reduced.matches?0:1000)},reduced.matches?0:250);
 }
 requestAnimationFrame(loadFrame);
-const reveal=new IntersectionObserver(entries=>entries.forEach(entry=>{
+const reveal=typeof IntersectionObserver==='undefined'?{observe(el){el.classList.add('visible')}}:new IntersectionObserver(entries=>entries.forEach(entry=>{
  if(entry.isIntersecting){entry.target.classList.add('visible');reveal.unobserve(entry.target)}
 }),{threshold:.04});
 document.querySelectorAll('main section:not(.hero)>h2, main section:not(.hero) article, main section:not(.hero)>p, main section:not(.hero)>figure, main section:not(.hero) article>h2, main section:not(.hero) article>h3, main section:not(.hero) article>p, main section:not(.hero)>div:not(#notes), main section:not(.hero)>button, .stage-row, .pair, .cameo, .divider, footer>h2, footer>p, footer>figure').forEach(el=>{el.classList.add('appear');reveal.observe(el)});
@@ -178,4 +192,4 @@ async function typesetHeadings() {
     node.classList.add('ink-lines');
   }
 }
-typesetHeadings();
+typesetHeadings().catch(()=>{});

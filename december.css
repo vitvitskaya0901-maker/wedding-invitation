@@ -159,3 +159,9 @@ footer #numeric{font-size:clamp(26px,3.2vw,43px);font-weight:600;letter-spacing:
 .opening .insert{animation:peek .85s .45s cubic-bezier(.25,.5,.2,1) both}
 @keyframes peek{from{transform:translateY(0)}to{transform:translateY(-46%)}}
 .in-flight .hero>div{visibility:hidden}.gate.fade{transition:opacity .85s ease}
+
+/* v2: RSVP and keyboard accessibility */
+.rsvp-trap{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#rsvp-setup a{text-decoration:underline;text-underline-offset:.15em}
+#consent{font-size:.82em;line-height:1.35}
+#form output{display:block;min-height:1.4em}
