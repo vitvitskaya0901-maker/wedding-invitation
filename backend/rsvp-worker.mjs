@@ -35,14 +35,13 @@ export default {
    for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
    data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
   }catch{return reply(400,{delivered:false});}
-  if(!data||data.consent!==true||data.website!==''||!string(data.name,160)||!data.name.trim()||!attendance.includes(data.attendance)||
+  if(!data||data.website!==''||!string(data.name,160)||!data.name.trim()||!attendance.includes(data.attendance)||
    !string(data.guest,160)||(data.attendance===attendance[1]?!data.guest.trim():Boolean(data.guest))||
    !string(data.food,500)||!string(data.wishes,500)||!Array.isArray(data.drinks)||data.drinks.length>5||
    new Set(data.drinks).size!==data.drinks.length||!data.drinks.every(v=>drinks.includes(v))||
    (data.attendance===attendance[2]&&(data.drinks.length||data.food)))return reply(400,{delivered:false});
   const lines=[env.RSVP_STAGE==='DEV'?'ТЕСТ · Свадебная анкета':'Свадебная анкета','Имя: '+data.name.trim(),'Присутствие: '+data.attendance];
   for(const [label,value] of [['Со мной',data.guest],['Напитки',data.drinks.join(', ')],['Питание',data.food],['Пожелания',data.wishes]])if(value.trim())lines.push(label+': '+value.trim());
-  lines.push('Согласие на передачу сведений: получено');
   try{
    const response=await fetch('https://api.telegram.org/bot'+env.TELEGRAM_BOT_TOKEN+'/sendMessage',{
     method:'POST',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json'},

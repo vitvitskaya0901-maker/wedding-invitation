@@ -151,7 +151,6 @@ form.onchange=()=>{
  form.elements.food.disabled=declined;
 };
 form.onchange();
-$('#consent span').textContent=w.consent;
 const isDev=/\/dev(?:\/|$)/.test(location.pathname);
 const stage=isDev?'dev':'prod';
 let endpoint='';
@@ -183,7 +182,7 @@ form.onsubmit=async event=>{
  const data=new FormData(form);
  const payload={name:data.get('name').trim(),attendance:w.answers[Number(data.get('attendance'))],
    guest:data.get('guest')||'',drinks:data.getAll('drinks').map(i=>w.drinks[Number(i)]),
-   food:data.get('food')||'',wishes:data.get('wishes')||'',consent:data.get('consent')==='on',website:data.get('website')||''};
+   food:data.get('food')||'',wishes:data.get('wishes')||'',website:data.get('website')||''};
  submitting=true;submitButton.disabled=true;status.textContent='Отправляем анкету…';
  try{
    const response=await fetch(endpoint,{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
