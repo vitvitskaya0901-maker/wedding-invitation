@@ -8,8 +8,8 @@ const wedding = {
   rsvpEndpoints: { dev: 'https://wedding-rsvp-dev.vitvitskaya0901.workers.dev/rsvp', prod: '' }, // HTTPS-адреса разных Cloudflare Workers, путь /rsvp
   playlist: [
     'https://invitationnemne.ru/music/mus88.mp3', // Исходная композиция
-    '', // Nat King Cole — L-O-V-E
-    '', // Michael Giacchino — Your Father Would Be Proud
+    'music/nat-king-cole-love.mp3', // Nat King Cole — L-O-V-E
+    'music/your-father-would-be-proud.mp3', // Michael Giacchino — Your Father Would Be Proud
   ],
   coordinatorTitle: 'Координатор',
   coordinatorDescription: 'В случае возникновения вопросов обращайтесь к нашему свадебному координатору — Александре',

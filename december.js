@@ -16,12 +16,31 @@ $('#numeric').textContent=$('.date').textContent;
 for(const el of document.querySelectorAll('.signature')) el.textContent='С любовью, '+names;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const piano=$('#piano'), musicButton=$('#music');
-const playlist=(Array.isArray(w.playlist)?w.playlist:[w.audio]).filter(src=>typeof src==='string' && src.trim()).map(src=>src.trim());
+const configuredPlaylist=(Array.isArray(w.playlist)?w.playlist:[w.audio]).filter(src=>typeof src==='string' && src.trim()).map(src=>src.trim());
+// Пока локальные аудиофайлы загружаются в репозиторий, сохраняем работу исходной композиции.
+let playlist=configuredPlaylist.filter(src=>new URL(src,document.baseURI).origin!==location.origin);
 const musicVolume=.32;
 let track=playlist.length?Math.floor(Math.random()*playlist.length):0, failedTracks=0, wantsSound=true, musicStarted=false, switching=false;
 piano.loop=false;
 piano.volume=musicVolume;
 if(playlist.length)piano.src=playlist[track];
+Promise.all(configuredPlaylist.map(async src=>{
+ try{
+  const url=new URL(src,document.baseURI);
+  if(url.origin!==location.origin)return src;
+  const response=await fetch(url,{method:'HEAD',cache:'no-cache'});
+  return response.ok && (response.headers.get('content-type')||'').includes('audio/')?src:null;
+ }catch{return null;}
+})).then(results=>{
+ const available=results.filter(Boolean);
+ if(!available.length)return;
+ const current=playlist[track];
+ playlist=available;
+ if(musicStarted && playlist.includes(current)){track=playlist.indexOf(current);return;}
+ track=Math.floor(Math.random()*playlist.length);
+ piano.src=playlist[track];
+ if(musicStarted && wantsSound)playMusic();
+});
 function syncMusic(){
  const playing=!piano.paused && !piano.ended;
  musicButton.setAttribute('aria-pressed',String(playing));
