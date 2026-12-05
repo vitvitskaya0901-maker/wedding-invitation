@@ -1,4 +1,17 @@
-# Приглашение Даниила и Милены · версия 2
+# Даниил & Милена — Wedding Invitation
+
+## Ссылки на сайт
+
+[![PROD](https://img.shields.io/badge/PROD-Открыть_сайт-green?style=for-the-badge)](https://vitvitskaya0901-maker.github.io/wedding-invitation/)
+
+[![DEV](https://img.shields.io/badge/DEV-Открыть_сайт-blue?style=for-the-badge)](https://vitvitskaya0901-maker.github.io/wedding-invitation/dev/)
+
+| Среда | Ветка | Назначение |
+|---|---|---|
+| PROD | main | Основной сайт для гостей |
+| DEV | develop | Тестирование обновлений |
+
+## Приглашение · версия 2
 
 [Открыть приглашение](https://vitvitskaya0901-maker.github.io/wedding-invitation/)
 
