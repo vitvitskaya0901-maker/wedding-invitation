@@ -3,7 +3,7 @@ const wedding = {
   names: ['Даниил','Милена'], date: '2027-08-12', time: '16:00', offset: '+03:00', zone: 'Europe/Moscow',
   venue: 'Коко Лофт', address: 'Московская область, Одинцовский городской округ, деревня Борки',
   map: 'https://yandex.ru/maps/-/CXgnRV-v',
-  rsvpEndpoints: { dev: '', prod: '' }, // HTTPS-адреса разных Cloudflare Workers, путь /rsvp
+  rsvpEndpoints: { dev: 'https://wedding-rsvp-dev.vitvitskaya0901.workers.dev/rsvp', prod: '' }, // HTTPS-адреса разных Cloudflare Workers, путь /rsvp
   playlist: [
     'https://invitationnemne.ru/music/mus88.mp3', // Исходная композиция
     '', // Вторая композиция: укажите разрешённый MP3 или относительный путь к файлу
