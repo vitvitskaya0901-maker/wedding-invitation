@@ -199,6 +199,45 @@ form.onsubmit=async event=>{
    status.textContent='Сейчас отправка недоступна. Ваши ответы остались в форме. Попробуйте позже или свяжитесь с координатором.';
  }finally{submitting=false;submitButton.disabled=false}
 };
+const inspiration=$('#inspiration'), inspirationTrack=$('#inspiration-track');
+if(inspiration && inspirationTrack){
+ const cards=Array.from(inspirationTrack.querySelectorAll('.inspiration-card'));
+ const previous=inspiration.querySelector('.inspiration-nav.prev'),next=inspiration.querySelector('.inspiration-nav.next'),empty=$('#inspiration-empty');
+ let loaded=false,pending=cards.length;
+ const update=()=>{
+  const visible=cards.some(card=>!card.hidden);
+  previous.disabled=!visible||inspirationTrack.scrollLeft<=2;
+  next.disabled=!visible||inspirationTrack.scrollLeft+inspirationTrack.clientWidth>=inspirationTrack.scrollWidth-2;
+  empty.hidden=pending>0||visible;
+ };
+ const move=direction=>{
+  const card=cards.find(card=>!card.hidden);if(!card)return;
+  const step=card.getBoundingClientRect().width+parseFloat(getComputedStyle(inspirationTrack).gap||'0');
+  inspirationTrack.scrollBy({left:step*direction,behavior:reduced.matches?'auto':'smooth'});
+ };
+ previous.addEventListener('click',()=>move(-1));next.addEventListener('click',()=>move(1));
+ inspirationTrack.addEventListener('scroll',update,{passive:true});
+ inspirationTrack.addEventListener('keydown',event=>{
+  if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+   event.preventDefault();move(event.key==='ArrowLeft'?-1:1);
+  }
+ });
+ window.addEventListener('resize',update);
+ inspiration.addEventListener('toggle',()=>{
+  if(!inspiration.open)return;
+  if(!loaded){
+   loaded=true;
+   cards.forEach(card=>{
+    const img=card.querySelector('img');
+    img.addEventListener('load',()=>{card.hidden=false;pending--;update()},{once:true});
+    img.addEventListener('error',()=>{pending--;update()},{once:true});
+    img.src=img.dataset.src;
+   });
+  }
+  update();
+ });
+ update();
+}
 const observer=typeof IntersectionObserver==='undefined'?{observe(){}}:new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('entered');observer.unobserve(e.target)}}));
 document.querySelectorAll('figure,.notes article,ol li').forEach(el=>observer.observe(el));
 const loader=$('#loader'),progress=loader.querySelector('progress'),skip=$('#loader-skip'),waterfall=$('#photo-waterfall');
