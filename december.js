@@ -167,7 +167,7 @@ function tick(){
 }
 
 if(tick()){const id=setInterval(()=>{if(!tick())clearInterval(id)},1000)}
-const form=$('#form'),status=$('output');
+const form=$('#form'),status=$('#rsvp-status');
 $('#show').onclick=()=>{form.hidden=!form.hidden;$('#show').setAttribute('aria-expanded',String(!form.hidden));if(!form.hidden)form.elements.name.focus()};
 function choices(parent,name,type,values){
  values.forEach((value,i)=>{const label=document.createElement('label'),input=document.createElement('input');input.type=type;input.name=name;input.value=String(i);input.required=type==='radio';label.append(input,' '+value);parent.append(label)});
@@ -197,44 +197,84 @@ if(!endpoint){
  submitButton.disabled=true;
 }
 
-let submitting=false;
+const diagnostics=$('#rsvp-diagnostics'),probeButton=$('#rsvp-probe'),probeStatus=$('#rsvp-probe-status'),report=$('#rsvp-report'),copyButton=$('#rsvp-copy'),copyStatus=$('#rsvp-copy-status');
+const rsvpClientVersion='2.3.13';
+const diagnosticCodes=/^[A-Z][A-Z0-9_]{0,47}$/;
+let lastAttempt=null,lastProbe=null,submitting=false,probing=false;
+function rsvpId(){
+ if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return crypto.randomUUID();
+ if(typeof crypto!=='undefined'&&typeof crypto.getRandomValues==='function')return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
+}
+function rsvpTrace(kind){return {kind,id:rsvpId(),at:new Date().toISOString(),started:Date.now(),online:navigator.onLine===false?'no':'yes',code:'PENDING',http:null,serverCode:null,worker:null,ms:null};}
+function traceLines(t){return [t.kind+' ID: '+t.id,'UTC: '+t.at,'Код: '+t.code,'HTTP: '+(t.http??'нет ответа'),'Код сервера: '+(t.serverCode??'нет'),'Версия Worker: '+(t.worker??'неизвестна'),'Время: '+(t.ms??'…')+' мс','Браузер online: '+t.online].join('\n');}
+function updateReport(){
+ report.value=['RSVP '+rsvpClientVersion+' / '+(location.pathname.includes('/dev/')?'DEV':'PROD'),lastAttempt?traceLines(lastAttempt):'',lastProbe?traceLines(lastProbe):''].filter(Boolean).join('\n\n');
+ report.hidden=copyButton.hidden=!(lastAttempt||lastProbe);copyStatus.textContent='';
+}
+function readServer(trace,result){
+ if(result&&typeof result.code==='string'&&diagnosticCodes.test(result.code))trace.serverCode=result.code;
+ if(result&&typeof result.workerVersion==='string'&&/^\d+\.\d+\.\d+$/.test(result.workerVersion))trace.worker=result.workerVersion;
+}
+async function rsvpFetch(trace,options,limit){
+ const url=new URL(endpoint);url.searchParams.set('rid',trace.id);if(trace.kind==='Проверка')url.searchParams.set('probe','1');
+ let controller=null,timer=null,timedOut=false,finished=false;
+ try{
+  if(typeof AbortController==='function')controller=new AbortController();
+  const task=(async()=>{
+   const response=await fetch(url.href,{...options,...(controller?{signal:controller.signal}:{})});
+   if(!finished)trace.http=response.status;
+   let result=null,validJson=true;
+   try{result=await response.json()}catch{validJson=false}
+   return {response,result,validJson};
+  })();
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{timedOut=true;controller?.abort();reject(new Error('timeout'))},limit)});
+  const value=await Promise.race([task,timeout]);readServer(trace,value.result);return value;
+ }catch{
+  trace.code=timedOut?'CLIENT_TIMEOUT':navigator.onLine===false?'NET_OFFLINE':'NET_NO_RESPONSE';
+  return null;
+ }finally{finished=true;if(timer!==null)clearTimeout(timer);trace.ms=Date.now()-trace.started;}
+}
+copyButton.onclick=async()=>{
+ try{await navigator.clipboard.writeText(report.value);copyStatus.textContent='Отчёт скопирован.'}
+ catch{report.focus();report.select();let copied=false;try{copied=document.execCommand('copy')}catch{}copyStatus.textContent=copied?'Отчёт скопирован.':'Выделите и скопируйте отчёт вручную.'}
+};
+probeButton.onclick=async()=>{
+ if(probing||!endpoint)return;
+ probing=true;probeButton.disabled=true;lastProbe=rsvpTrace('Проверка');probeStatus.textContent='Проверяем соединение…';updateReport();
+ try{
+  const result=await rsvpFetch(lastProbe,{method:'GET',cache:'no-store'},10000);
+  if(result){const {response,result:body}=result;lastProbe.code=response.ok&&body?.reachable===true?'PROBE_OK':response.status===405&&body?.delivered===false?'PROBE_LEGACY_REACHABLE':'PROBE_HTTP_'+response.status;}
+  probeStatus.textContent=['PROBE_OK','PROBE_LEGACY_REACHABLE'].includes(lastProbe.code)?'Сервер доступен. Проверка не отправляла анкету.':'Не удалось подтвердить доступность сервера. Попробуйте другую сеть или откройте приглашение в обычном браузере.';
+ }finally{probing=false;probeButton.disabled=false;updateReport()}
+};
+if(!endpoint)probeButton.disabled=true;
 form.onsubmit=async event=>{
  event.preventDefault();
- if(submitting || !form.reportValidity())return;
- if(!endpoint){
-   status.textContent='Автоматическая отправка пока недоступна. Свяжитесь с координатором.';
-   return;
- }
+ if(submitting||!form.reportValidity())return;
+ if(!endpoint){status.textContent='Автоматическая отправка пока недоступна. Свяжитесь с координатором.';return;}
  const data=new FormData(form);
  const payload={name:data.get('name').trim(),attendance:w.answers[Number(data.get('attendance'))],
    guest:data.get('guest')||'',drinks:data.getAll('drinks').map(i=>w.drinks[Number(i)]),
    food:data.get('food')||'',wishes:data.get('wishes')||'',website:data.get('website')||''};
- submitting=true;submitButton.disabled=true;status.textContent='Отправляем анкету…';
- const uncertain='Не удалось получить подтверждение доставки. Анкета могла уже поступить координатору. Ваши ответы сохранены в форме. Чтобы не отправлять их повторно, уточните получение у координатора.';
- let controller=null,timeoutId=null;
+ submitting=true;submitButton.disabled=true;lastAttempt=rsvpTrace('Отправка');status.textContent='Отправляем анкету…';updateReport();
+ const uncertain='Не удалось получить подтверждение доставки. Анкета могла уже поступить координатору. Ваши ответы остались в форме. Передайте технический отчёт координатору, прежде чем повторять отправку.';
  try{
-   if(typeof AbortController==='function'){
-     controller=new AbortController();
-     timeoutId=setTimeout(()=>controller.abort(),35000);
-   }
-   const response=await fetch(endpoint,{method:'POST',...(controller?{signal:controller.signal}:{}),headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-   let result=null;
-   try{result=await response.json()}catch{}
-   if(response.ok && result?.delivered===true){
-     // Delivery is confirmed independently of any subsequent form UI operation.
-     try{form.reset();form.onchange()}catch{}
-     status.textContent='Спасибо! Ваш ответ успешно отправлен координатору.';
-   }else if(result?.delivered===false && [400,403,404,405,413,415,429,503].includes(response.status)){
-     status.textContent=response.status===400?'Проверьте заполнение анкеты. Ваши ответы сохранены в форме.':response.status===429?'Слишком много попыток отправки. Ваши ответы сохранены в форме. Попробуйте позже.':'Отправка не выполнена. Ваши ответы сохранены в форме. Попробуйте позже или свяжитесь с координатором.';
-   }else{
-     status.textContent=uncertain;
-   }
- }catch{
-   status.textContent=uncertain;
- }finally{
-   if(timeoutId!==null)clearTimeout(timeoutId);
-   submitting=false;submitButton.disabled=false;
- }
+  const result=await rsvpFetch(lastAttempt,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)},35000);
+  if(!result){status.textContent=uncertain;diagnostics.open=true;return;}
+  const {response,result:body,validJson}=result;
+  if(response.ok&&body?.delivered===true){
+   lastAttempt.code='DELIVERED';try{form.reset();form.onchange()}catch{}status.textContent='Спасибо! Ваш ответ успешно отправлен координатору.';diagnostics.open=false;
+  }else if(body?.delivered===false&&[400,403,404,405,413,415,429,503].includes(response.status)){
+   lastAttempt.code='HTTP_'+response.status;
+   status.textContent=response.status===400?'Проверьте заполнение анкеты. Ваши ответы остались в форме.':response.status===429?'Слишком много попыток отправки. Ваши ответы остались в форме. Попробуйте позже.':'Отправка не выполнена. Ваши ответы остались в форме. Свяжитесь с координатором.';
+   diagnostics.open=true;
+  }else{
+   lastAttempt.code=!validJson?'RESPONSE_INVALID':response.ok?'RESPONSE_UNCONFIRMED':'HTTP_'+response.status;
+   status.textContent=uncertain;diagnostics.open=true;
+  }
+ }catch{lastAttempt.code='CLIENT_ERROR';status.textContent=uncertain;diagnostics.open=true;}
+ finally{submitting=false;submitButton.disabled=false;updateReport()}
 };
 const inspiration=$('#inspiration'), inspirationTrack=$('#inspiration-track');
 if(inspiration && inspirationTrack){

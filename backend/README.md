@@ -18,3 +18,11 @@ Binding RSVP_LIMITER обязателен. Rate limit 8 запросов/60 се
 - https://developers.cloudflare.com/workers/configuration/secrets/
 - https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/
 - https://core.telegram.org/bots/api
+
+## Диагностика v2.3.13
+
+- Форма передаёт случайный технический rid в query string (не персональные данные); старый Worker игнорирует параметр. OPTIONS и POST можно сопоставить по URL/rid; новые структурированные события содержат requestId. Код на экране и отчёт можно скопировать. Отчёт не включает ответы, IP, токены или URL с данными пользователя. Запрос проверки GET /rsvp?probe=1&rid=... не отправляет анкету, не проверяет Telegram и не расходует лимит POST. Старый Worker может ответить 405 — это подтверждает доступность HTTP.
+- В Observability найдите ID из отчёта, раскройте RSVP_RECEIVED, RSVP_VALIDATED, RSVP_TELEGRAM_START, RSVP_TELEGRAM_RESULT, RSVP_RESPONSE. В старом Worker ищите rid в invocation URL. Сопоставьте UTC, статус и telegramMessageId при успешной доставке. Если нет OPTIONS/POST, проверьте фильтры, выборку, сеть, DNS, браузер и доступность workers.dev. Отсутствие лога не доказывает конкретную сетевую причину.
+- NET_NO_RESPONSE не различает DNS, CORS, блокировку и разрыв связи; CLIENT_TIMEOUT означает превышение клиентского ожидания; RESPONSE_INVALID — непонятный ответ. HTTP_502 может означать неопределённую доставку. Повторять автоматически нельзя. Проверка соединения не доказывает, что POST или Telegram работают.
+- Observability включён в backend/dev/wrangler.jsonc (100% sampling, invocation logs и persistence). Автоматические invocation logs Cloudflare могут содержать IP/headers; ограничьте доступ, сроки хранения и скрывайте их перед передачей. Не включайте запись тел запросов, токенов или ответов гостей.
+- Worker общий для DEV и PROD и может автоматически обновиться при push develop; код совместим со старой формой и сохраняет действующие секреты, CORS, лимит и формат Telegram-сообщений. Проверьте Cloudflare Deployments отдельно от GitHub Pages. Не отправляйте реальные пробные анкеты без согласования. Долговременное хранение анкет/идемпотентность и резервный API не реализованы.

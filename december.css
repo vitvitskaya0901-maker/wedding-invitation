@@ -210,3 +210,11 @@ footer #numeric{font-size:clamp(26px,3.2vw,43px);font-weight:600;letter-spacing:
 .palette-swatch::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--swatch);-webkit-mask:url(paint.webp) center/100% 100% no-repeat;mask:url(paint.webp) center/100% 100% no-repeat}
 .palette-1{--swatch:#828453;color:#17180f}.palette-2{--swatch:#d7b48b}.palette-3{--swatch:#dfbfbd}.palette-4{--swatch:var(--butter)}.palette-5{--swatch:#5b5954;color:#fff6e8}
 @media(max-width:600px){.palette-diagram{width:calc(100vw - 12px);max-width:none;position:relative;left:50%;transform:translateX(-50%);margin-top:1.3em}.palette-swatch{font-size:clamp(9px,2.8vw,16px);margin-inline:4px;min-height:54px;padding:7px 1px}.palette-group{font-size:clamp(29px,8vw,44px)}.palette-links{height:29px}}
+
+/* v2.3.13 — optional RSVP support panel, no form data in the technical report. */
+#rsvp-diagnostics{margin:1em 0;font-size:.8em;line-height:1.45;text-align:left}
+#rsvp-diagnostics summary{display:list-item;list-style-position:inside;background:transparent;border:0;text-decoration:underline;text-underline-offset:.2em;padding:.2em 0;font-size:1em;color:var(--ink)}
+#rsvp-diagnostics p{max-width:none;margin:.5em 0;text-align:left}
+.rsvp-diag-actions{display:flex;flex-wrap:wrap;gap:.45em}
+#rsvp-diagnostics button{font-size:.92em;min-height:44px;padding:.4em .65em}
+#rsvp-report{font:12px/1.5 monospace;width:100%;margin:.5em 0;min-height:9em;color:#494d3f;resize:vertical;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
