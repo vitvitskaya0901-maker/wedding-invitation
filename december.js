@@ -225,7 +225,7 @@ async function flushDiag(){
  if(diagBusy||!endpoint||navigator.onLine===false)return;
  diagQueue=diagQueue.filter(safeDiagEvent);saveDiag();if(!diagQueue.length)return;
  diagBusy=true;
- const batch=diagQueue.slice(0,6);const events=batch.map(({tries,...e})=>e);let timer=null,controller=null,ack=false;
+ const batch=diagQueue.slice(0,6);const events=batch.map(e=>({rid:e.rid,phase:e.phase,kind:e.kind,code:e.code,http:e.http,serverCode:e.serverCode,worker:e.worker,ms:e.ms,online:e.online,client:e.client,environment:e.environment,platform:e.platform,at:e.at}));let timer=null,controller=null,ack=false;
  try{
   const url=new URL(endpoint);url.pathname='/diagnostics';url.search='';
   if(typeof AbortController==='function')controller=new AbortController();
