@@ -52,6 +52,14 @@ jobs:
             --exclude='netlify.toml' \
             development/ public/dev/
 
+          # Keep DEV and PROD preview identities separate and expose a fresh share URL.
+          # Both invite.html copies use the same relative assets as index.html.
+          sed -i 's|https://vitvitskaya0901-maker.github.io/wedding-invitation/invite.html|https://vitvitskaya0901-maker.github.io/wedding-invitation/dev/invite.html|g; s|https://vitvitskaya0901-maker.github.io/wedding-invitation/wedding-preview-v2312.jpg|https://vitvitskaya0901-maker.github.io/wedding-invitation/dev/wedding-preview-v2312.jpg|g' public/dev/index.html
+          cp public/index.html public/invite.html
+          cp public/dev/index.html public/dev/invite.html
+          test -s public/dev/wedding-preview-v2312.jpg
+          if grep -q 'wedding-preview-v2312.jpg' public/index.html; then test -s public/wedding-preview-v2312.jpg; fi
+
           touch public/.nojekyll
 
       - name: Configure GitHub Pages
