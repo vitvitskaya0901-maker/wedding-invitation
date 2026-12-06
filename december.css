@@ -190,3 +190,7 @@ footer #numeric{font-size:clamp(26px,3.2vw,43px);font-weight:600;letter-spacing:
 .clock>#timer{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:66%;min-width:0;max-width:66%;gap:0;justify-self:center;align-self:center;margin:0 auto;padding:0;text-align:center;font-size:clamp(12px,2vw,26px);font-size:3cqw;line-height:1.35}
 .clock>#timer>div{min-width:0;text-align:center;white-space:nowrap}
 .clock>#timer strong{font-size:clamp(23px,4.7vw,62px);font-size:7cqw;line-height:1.25;font-variant-numeric:tabular-nums}
+
+/* v2.3.6 — enabled music from the first screen and left-aligned gallery */
+#music-start{position:fixed;z-index:12;right:68px;bottom:max(14px,env(safe-area-inset-bottom));max-width:calc(100vw - 86px);min-height:44px;padding:.45em .85em;font-size:clamp(14px,2vw,18px);box-shadow:0 2px 8px #51462e25}
+.inspiration-track{direction:ltr;justify-content:flex-start;overflow-anchor:none;scroll-padding-inline:2px}.inspiration-card{scroll-snap-align:start;overflow-anchor:none}
