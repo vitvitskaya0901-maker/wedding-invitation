@@ -198,7 +198,7 @@ if(!endpoint){
 }
 
 const diagnostics=$('#rsvp-diagnostics'),probeButton=$('#rsvp-probe'),probeStatus=$('#rsvp-probe-status'),report=$('#rsvp-report'),copyButton=$('#rsvp-copy'),copyStatus=$('#rsvp-copy-status');
-const rsvpClientVersion='2.3.13';
+const rsvpClientVersion='2.3.14';
 const diagnosticCodes=/^[A-Z][A-Z0-9_]{0,47}$/;
 let lastAttempt=null,lastProbe=null,submitting=false,probing=false;
 function rsvpId(){
@@ -207,7 +207,41 @@ function rsvpId(){
  return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
 }
 function rsvpTrace(kind){return {kind,id:rsvpId(),at:new Date().toISOString(),started:Date.now(),online:navigator.onLine===false?'no':'yes',code:'PENDING',http:null,serverCode:null,worker:null,ms:null};}
-function traceLines(t){return [t.kind+' ID: '+t.id,'UTC: '+t.at,'Код: '+t.code,'HTTP: '+(t.http??'нет ответа'),'Код сервера: '+(t.serverCode??'нет'),'Версия Worker: '+(t.worker??'неизвестна'),'Время: '+(t.ms??'…')+' мс','Браузер online: '+t.online].join('\n');}
+const rsvpDescriptions={"PENDING":"Ожидается ответ сервера.","DELIVERED":"Сервер подтвердил доставку анкеты в Telegram.","NET_OFFLINE":"Браузер сообщает об отсутствии сети. Не удалось получить ответ сервера.","NET_NO_RESPONSE":"Браузер не получил доступного ответа. Возможны ограничения сети, DNS, CORS или разрыв соединения; точная причина пока неизвестна.","CLIENT_TIMEOUT":"Истекло время ожидания ответа. Анкета могла быть доставлена.","RESPONSE_INVALID":"Ответ сервера не удалось прочитать в ожидаемом формате.","RESPONSE_UNCONFIRMED":"Сервер ответил, но подтверждения доставки нет.","CLIENT_ERROR":"Внутренняя ошибка обработки результата на устройстве.","PROBE_OK":"Сервер доступен. Проверка не отправляла анкету и не проверяла Telegram.","PROBE_LEGACY_REACHABLE":"Старый обработчик ответил HTTP 405: соединение установлено.","VALIDATION_NAME":"Сервер отклонил поле имени.","VALIDATION_ATTENDANCE":"Сервер отклонил вариант присутствия.","VALIDATION_GUEST":"Сервер отклонил данные сопровождающего.","VALIDATION_TEXT":"Сервер отклонил текстовые поля.","VALIDATION_DRINKS":"Сервер отклонил выбранные напитки.","VALIDATION_HONEYPOT":"Сработала серверная антиспам-проверка.","VALIDATION_DECLINED":"При отказе от участия переданы несовместимые поля.","RATE_LIMITED":"Превышен допустимый лимит отправок.","RATE_LIMIT_UNAVAILABLE":"Сервер не смог проверить лимит отправок.","CONFIG_UNAVAILABLE":"Серверный обработчик временно не настроен или недоступен.","TELEGRAM_TIMEOUT":"Telegram не подтвердил приём за отведённое время. Доставка неопределённа.","TELEGRAM_NETWORK":"Ошибка соединения сервера с Telegram. Доставка неопределённа.","TELEGRAM_REJECTED":"Telegram API вернул отказ.","TELEGRAM_RESPONSE_INVALID":"Не удалось прочитать ответ Telegram.","ORIGIN_DENIED":"Сервер отклонил источник запроса.","BODY_INVALID":"Сервер отклонил формат данных.","BODY_MISSING":"Сервер не получил тело запроса.","BODY_TOO_LARGE":"Превышен допустимый размер запроса.","CONTENT_TYPE":"Сервер отклонил формат запроса.","METHOD_NOT_ALLOWED":"Метод запроса не поддерживается.","PATH_NOT_FOUND":"Адрес обработчика не найден.","HTTP_400":"Сервер не принял данные анкеты.","HTTP_429":"Превышен допустимый лимит запросов.","HTTP_502":"Ошибка взаимодействия сервера с Telegram; доставка неопределённа.","HTTP_503":"Сервер временно недоступен."};
+function rsvpDescription(t){return rsvpDescriptions[t.serverCode]||rsvpDescriptions[t.code]||(t.http!==null?'Сервер ответил HTTP '+t.http+'. Проверьте код и журнал запроса.':'Точная причина пока неизвестна.');}
+function rsvpBrowser(){const ua=navigator.userAgent||'';return /iPhone|iPad|iPod/i.test(ua)?'iOS':/Android/i.test(ua)?'Android':/Windows/i.test(ua)?'Windows':/Macintosh/i.test(ua)?'macOS':'other';}
+function rsvpEnv(){return location.pathname.includes('/dev/')?'DEV':'PROD';}
+const diagKey='rsvp-technical-queue-v1',diagTTL=1800000;
+let diagQueue=[],diagBusy=false,diagRetry=null;
+function safeDiagEvent(e){return e&&typeof e==='object'&&/^[a-zA-Z0-9-]{8,64}$/.test(e.rid)&&['START','FINISH'].includes(e.phase)&&['submit','probe'].includes(e.kind)&&typeof e.code==='string'&&diagnosticCodes.test(e.code)&&Number.isSafeInteger(e.at)&&e.at>=Date.now()-diagTTL&&e.at<=Date.now()+60000&&Number.isSafeInteger(e.tries)&&e.tries>=0&&e.tries<3;}
+try{const saved=JSON.parse(sessionStorage.getItem(diagKey)||'[]');if(Array.isArray(saved))diagQueue=saved.filter(safeDiagEvent).slice(-12)}catch{}
+function saveDiag(){try{sessionStorage.setItem(diagKey,JSON.stringify(diagQueue))}catch{}}
+function recordDiag(t,phase){
+ if(!endpoint)return;
+ const e={rid:t.id,phase,kind:t.kind==='Проверка'?'probe':'submit',code:t.code,http:t.http,serverCode:t.serverCode,worker:t.worker,ms:t.ms,online:t.online,client:rsvpClientVersion,environment:rsvpEnv(),platform:rsvpBrowser(),at:Date.now(),tries:0};
+ diagQueue=diagQueue.filter(safeDiagEvent).slice(-11);diagQueue.push(e);saveDiag();void flushDiag();
+}
+async function flushDiag(){
+ if(diagBusy||!endpoint||navigator.onLine===false)return;
+ diagQueue=diagQueue.filter(safeDiagEvent);saveDiag();if(!diagQueue.length)return;
+ diagBusy=true;
+ const batch=diagQueue.slice(0,6);const events=batch.map(({tries,...e})=>e);let timer=null,controller=null,ack=false;
+ try{
+  const url=new URL(endpoint);url.pathname='/diagnostics';url.search='';
+  if(typeof AbortController==='function')controller=new AbortController();
+  const task=(async()=>{const res=await fetch(url.href,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({events}),keepalive:true,cache:'no-store',...(controller?{signal:controller.signal}:{})});return res.status===204})();
+  const timeout=new Promise(resolve=>{timer=setTimeout(()=>{controller?.abort();resolve(false)},5000)});
+  ack=await Promise.race([task,timeout]);
+ }catch{}finally{
+  if(timer!==null)clearTimeout(timer);
+  if(ack)diagQueue=diagQueue.filter(e=>!batch.includes(e));else for(const e of batch)e.tries++;
+  diagQueue=diagQueue.filter(safeDiagEvent);saveDiag();diagBusy=false;
+  if(diagQueue.length&&navigator.onLine!==false&&diagRetry===null){diagRetry=setTimeout(()=>{diagRetry=null;void flushDiag()},ack?250:15000)}
+ }
+}
+window.addEventListener('online',()=>{void flushDiag()});
+if(diagQueue.length)void flushDiag();
+function traceLines(t){return [t.kind+' ID: '+t.id,'UTC: '+t.at,'Описание: '+rsvpDescription(t),'Код: '+t.code,'HTTP: '+(t.http??'нет ответа'),'Код сервера: '+(t.serverCode??'нет'),'Версия Worker: '+(t.worker??'неизвестна'),'Время: '+(t.ms??'…')+' мс','Браузер online: '+t.online,'Платформа: '+rsvpBrowser()].join('\n');}
 function updateReport(){
  report.value=['RSVP '+rsvpClientVersion+' / '+(location.pathname.includes('/dev/')?'DEV':'PROD'),lastAttempt?traceLines(lastAttempt):'',lastProbe?traceLines(lastProbe):''].filter(Boolean).join('\n\n');
  report.hidden=copyButton.hidden=!(lastAttempt||lastProbe);copyStatus.textContent='';
@@ -241,12 +275,12 @@ copyButton.onclick=async()=>{
 };
 probeButton.onclick=async()=>{
  if(probing||!endpoint)return;
- probing=true;probeButton.disabled=true;lastProbe=rsvpTrace('Проверка');probeStatus.textContent='Проверяем соединение…';updateReport();
+ probing=true;probeButton.disabled=true;lastProbe=rsvpTrace('Проверка');recordDiag(lastProbe,'START');probeStatus.textContent='Проверяем соединение…';updateReport();
  try{
   const result=await rsvpFetch(lastProbe,{method:'GET',cache:'no-store'},10000);
   if(result){const {response,result:body}=result;lastProbe.code=response.ok&&body?.reachable===true?'PROBE_OK':response.status===405&&body?.delivered===false?'PROBE_LEGACY_REACHABLE':'PROBE_HTTP_'+response.status;}
   probeStatus.textContent=['PROBE_OK','PROBE_LEGACY_REACHABLE'].includes(lastProbe.code)?'Сервер доступен. Проверка не отправляла анкету.':'Не удалось подтвердить доступность сервера. Попробуйте другую сеть или откройте приглашение в обычном браузере.';
- }finally{probing=false;probeButton.disabled=false;updateReport()}
+ }finally{probing=false;probeButton.disabled=false;recordDiag(lastProbe,'FINISH');updateReport()}
 };
 if(!endpoint)probeButton.disabled=true;
 form.onsubmit=async event=>{
@@ -257,8 +291,8 @@ form.onsubmit=async event=>{
  const payload={name:data.get('name').trim(),attendance:w.answers[Number(data.get('attendance'))],
    guest:data.get('guest')||'',drinks:data.getAll('drinks').map(i=>w.drinks[Number(i)]),
    food:data.get('food')||'',wishes:data.get('wishes')||'',website:data.get('website')||''};
- submitting=true;submitButton.disabled=true;lastAttempt=rsvpTrace('Отправка');status.textContent='Отправляем анкету…';updateReport();
- const uncertain='Не удалось получить подтверждение доставки. Анкета могла уже поступить координатору. Ваши ответы остались в форме. Передайте технический отчёт координатору, прежде чем повторять отправку.';
+ submitting=true;submitButton.disabled=true;lastAttempt=rsvpTrace('Отправка');recordDiag(lastAttempt,'START');status.textContent='Отправляем анкету…';updateReport();
+ const uncertain='Не удалось получить подтверждение доставки. Анкета могла уже поступить координатору. Ваши ответы остались в форме. Уточните получение у координатора, прежде чем повторять отправку. Подробности ошибки приведены ниже.';
  try{
   const result=await rsvpFetch(lastAttempt,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)},35000);
   if(!result){status.textContent=uncertain;diagnostics.open=true;return;}
@@ -274,7 +308,7 @@ form.onsubmit=async event=>{
    status.textContent=uncertain;diagnostics.open=true;
   }
  }catch{lastAttempt.code='CLIENT_ERROR';status.textContent=uncertain;diagnostics.open=true;}
- finally{submitting=false;submitButton.disabled=false;updateReport()}
+ finally{submitting=false;submitButton.disabled=false;recordDiag(lastAttempt,'FINISH');updateReport()}
 };
 const inspiration=$('#inspiration'), inspirationTrack=$('#inspiration-track');
 if(inspiration && inspirationTrack){

@@ -3,8 +3,38 @@ const allowedOrigin='https://vitvitskaya0901-maker.github.io';
 const attendance=['Буду с вами в этот важный день','Буду с вами в этот день +1','Меня не будет рядом физически, но душой я остаюсь с вами','Очень хочу прийти, постараюсь дать ответ чуть позже'];
 const drinks=['Шампанское','Вино','Виски','Водка','Безалкогольная свежесть'];
 const string=(v,max)=>typeof v==='string' && v.length<=max;
-const workerVersion='2.3.13';
+const workerVersion='2.3.14';
 const validId=/^[a-zA-Z0-9-]{8,64}$/;
+const clientCodes=new Set(["PENDING","DELIVERED","NET_OFFLINE","NET_NO_RESPONSE","CLIENT_TIMEOUT","RESPONSE_INVALID","RESPONSE_UNCONFIRMED","CLIENT_ERROR","PROBE_OK","PROBE_LEGACY_REACHABLE","VALIDATION_NAME","VALIDATION_ATTENDANCE","VALIDATION_GUEST","VALIDATION_TEXT","VALIDATION_DRINKS","VALIDATION_HONEYPOT","VALIDATION_DECLINED","RATE_LIMITED","RATE_LIMIT_UNAVAILABLE","CONFIG_UNAVAILABLE","TELEGRAM_TIMEOUT","TELEGRAM_NETWORK","TELEGRAM_REJECTED","TELEGRAM_RESPONSE_INVALID","ORIGIN_DENIED","BODY_INVALID","BODY_MISSING","BODY_TOO_LARGE","CONTENT_TYPE","METHOD_NOT_ALLOWED","PATH_NOT_FOUND"]);
+const serverCodes=new Set(["PENDING","DELIVERED","NET_OFFLINE","NET_NO_RESPONSE","CLIENT_TIMEOUT","RESPONSE_INVALID","RESPONSE_UNCONFIRMED","CLIENT_ERROR","PROBE_OK","PROBE_LEGACY_REACHABLE","VALIDATION_NAME","VALIDATION_ATTENDANCE","VALIDATION_GUEST","VALIDATION_TEXT","VALIDATION_DRINKS","VALIDATION_HONEYPOT","VALIDATION_DECLINED","RATE_LIMITED","RATE_LIMIT_UNAVAILABLE","CONFIG_UNAVAILABLE","TELEGRAM_TIMEOUT","TELEGRAM_NETWORK","TELEGRAM_REJECTED","TELEGRAM_RESPONSE_INVALID","ORIGIN_DENIED","BODY_INVALID","BODY_MISSING","BODY_TOO_LARGE","CONTENT_TYPE","METHOD_NOT_ALLOWED","PATH_NOT_FOUND","PROBE_OK","CORS_OK"]);
+const diagStatus=v=>v===null||(Number.isInteger(v)&&v>=100&&v<=599);
+const diagVersion=v=>v===null||(typeof v==='string'&&/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v));
+const diagCode=v=>typeof v==='string'&&(clientCodes.has(v)||/^(?:HTTP|PROBE_HTTP)_[1-5]\d\d$/.test(v));
+async function clientDiagnostics(request,env,headers,origin){
+ const deny=status=>new Response(null,{status,headers});
+ if(origin!==allowedOrigin)return deny(403);
+ if(request.method!=='POST')return deny(405);
+ if(!/^text\/plain(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return deny(415);
+ if(Number(request.headers.get('Content-Length'))>4096)return deny(413);
+ try{const rate=await env.RSVP_LIMITER.limit({key:'diag:'+ (request.headers.get('CF-Connecting-IP')||'unknown')});if(!rate.success)return deny(429)}catch{return deny(503)}
+ let value;
+ try{
+  const reader=request.body?.getReader();if(!reader)return deny(400);
+  const chunks=[];let total=0;
+  while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>4096){await reader.cancel();return deny(413)}chunks.push(value)}
+  const data=new Uint8Array(total);let offset=0;for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.byteLength}
+  value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(data));
+ }catch{return deny(400)}
+ if(!Array.isArray(value?.events)||value.events.length<1||value.events.length>6)return deny(400);
+ const rows=[];
+ for(const e of value.events){
+  if(!e||typeof e.rid!=='string'||!validId.test(e.rid)||!['START','FINISH'].includes(e.phase)||!['submit','probe'].includes(e.kind)||!diagCode(e.code)||!diagStatus(e.http)||!(e.serverCode===null||serverCodes.has(e.serverCode))||!diagVersion(e.worker)||!diagVersion(e.client)||e.client===null||!['DEV','PROD'].includes(e.environment)||!['iOS','Android','Windows','macOS','other'].includes(e.platform)||!['yes','no'].includes(e.online)||!(e.ms===null||(Number.isSafeInteger(e.ms)&&e.ms>=0&&e.ms<=300000))||!Number.isSafeInteger(e.at)||Math.abs(Date.now()-e.at)>3600000)return deny(400);
+  if(e.phase==='START'&&e.code!=='PENDING'||e.phase==='FINISH'&&e.code==='PENDING')return deny(400);
+  rows.push({event:e.phase==='START'?'CLIENT_SUBMIT_STARTED':e.kind==='probe'?'CLIENT_PROBE_FINISHED':'CLIENT_SUBMIT_FINISHED',source:'browser_unverified',requestId:e.rid,kind:e.kind,phase:e.phase,code:e.code,http:e.http,serverCode:e.serverCode,reportedWorker:e.worker,clientVersion:e.client,environment:e.environment,platform:e.platform,online:e.online,clientElapsedMs:e.ms,clientTime:e.at});
+ }
+ for(const row of rows){const level=row.phase==='FINISH'&&!['DELIVERED','PROBE_OK','PROBE_LEGACY_REACHABLE'].includes(row.code)?'error':'log';console[level](JSON.stringify(row))}
+ return deny(204);
+}
 export default {
  async fetch(request,env){
   const url=new URL(request.url),origin=request.headers.get('Origin');
@@ -14,8 +44,9 @@ export default {
   const headers={'Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'};
   if(origin===allowedOrigin)headers['Access-Control-Allow-Origin']=origin;
   // Never log raw request/response bodies, bot token, guest names, IP or exception text.
-  const log=(event,fields={})=>console.log(JSON.stringify({event,requestId,workerVersion,method:request.method,elapsedMs:Date.now()-started,...fields}));
+  const log=(event,fields={})=>{const level=(fields.status>=400||['TELEGRAM_TIMEOUT','TELEGRAM_NETWORK','TELEGRAM_REJECTED','TELEGRAM_RESPONSE_INVALID'].includes(fields.code))?'error':'log';console[level](JSON.stringify({event,requestId,workerVersion,method:request.method,elapsedMs:Date.now()-started,...fields}));};
   const reply=(status,code,data={delivered:false})=>{log('RSVP_RESPONSE',{status,code});return Response.json({...data,code,requestId,workerVersion},{status,headers})};
+  if(url.pathname==='/diagnostics')return clientDiagnostics(request,env,headers,origin);
   if(url.pathname!=='/rsvp')return reply(404,'PATH_NOT_FOUND');
   const probe=request.method==='GET'&&url.searchParams.get('probe')==='1';
   log('RSVP_RECEIVED',{kind:probe?'probe':request.method==='OPTIONS'?'preflight':'submission'});
