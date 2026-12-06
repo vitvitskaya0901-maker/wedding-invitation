@@ -342,7 +342,7 @@ async function typesetHeadings() {
     svg.append(ink);
     return svg;
   }
-  for(const node of document.querySelectorAll('h1,h2,h3,figcaption,.stage-row time')){
+  for(const node of document.querySelectorAll('h1,h2,h3,figcaption,.stage-row time,.palette-group')){
     const parts = node === heading ? [w.names.join('  &  ')] :
       node.closest('.clock') ? ['Мы скажем «да»','через…'] :
       node.closest('footer') ? ['С любовью,',names+'!'] : [node.textContent];
