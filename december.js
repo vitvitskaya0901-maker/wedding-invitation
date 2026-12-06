@@ -16,18 +16,61 @@ $('#numeric').textContent=$('.date').textContent;
 for(const el of document.querySelectorAll('.signature')) el.textContent='С любовью, '+names;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const piano=$('#piano'), musicButton=$('#music');
-piano.volume=.32;
-if(w.audio) piano.src=w.audio;
-let wantsSound=true;
-function playMusic(){if(wantsSound && w.audio)piano.play().catch(()=>{syncMusic()});}
+const playlist=(Array.isArray(w.playlist)?w.playlist:[]).filter(src=>typeof src==='string' && src.trim()).map(src=>src.trim());
+const musicVolume=.32;
+let track=playlist.length?Math.floor(Math.random()*playlist.length):0;
+let failedTracks=0,wantsSound=true,musicStarted=false;
+piano.loop=false;
+piano.volume=musicVolume;
 function syncMusic(){
- const playing=!piano.paused;
+ const playing=!piano.paused && !piano.ended;
  musicButton.setAttribute('aria-pressed',String(playing));
  musicButton.setAttribute('aria-label',playing?'Выключить музыку':'Включить музыку');
 }
-piano.addEventListener('play',syncMusic);
+function selectTrack(index){
+ piano.pause();
+ track=index;
+ piano.src=playlist[track];
+ piano.load();
+ piano.volume=musicVolume;
+}
+if(playlist.length)selectTrack(track);
+function playMusic(){
+ if(!wantsSound||!playlist.length)return;
+ musicStarted=true;
+ document.querySelectorAll('audio').forEach(audio=>{if(audio!==piano)audio.pause()});
+ piano.play().catch(()=>syncMusic());
+}
+function changeTrack(){
+ if(!playlist.length||!wantsSound)return;
+ selectTrack((track+1)%playlist.length);
+ playMusic();
+}
+piano.addEventListener('playing',()=>{failedTracks=0;syncMusic();if(!wantsSound)piano.pause()});
 piano.addEventListener('pause',syncMusic);
-musicButton.onclick=()=>{wantsSound=piano.paused;if(wantsSound)playMusic();else piano.pause()};
+piano.addEventListener('ended',()=>{if(wantsSound)changeTrack();else syncMusic()});
+piano.addEventListener('error',()=>{
+ if(musicStarted&&wantsSound&&++failedTracks<playlist.length)changeTrack();
+ else syncMusic();
+});
+piano.addEventListener('timeupdate',()=>{
+ if(!Number.isFinite(piano.duration)||piano.duration<=0)return;
+ const fade=Math.min(1.2,piano.duration/3);
+ const gain=Math.max(0,Math.min(1,piano.currentTime/fade,(piano.duration-piano.currentTime)/fade));
+ try{piano.volume=musicVolume*gain}catch{}
+});
+musicButton.onclick=()=>{
+ if(wantsSound&&musicStarted){
+  wantsSound=false;
+  document.querySelectorAll('audio').forEach(audio=>audio.pause());
+  syncMusic();
+ }else{
+  wantsSound=true;failedTracks=0;
+  if(piano.error||piano.ended)selectTrack(track);
+  playMusic();
+ }
+};
+window.addEventListener('pagehide',()=>{wantsSound=false;piano.pause()});
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 $('.envelope').onclick=async()=>{
   playMusic();
@@ -110,44 +153,124 @@ function choices(parent,name,type,values){
  values.forEach((value,i)=>{const label=document.createElement('label'),input=document.createElement('input');input.type=type;input.name=name;input.value=String(i);input.required=type==='radio';label.append(input,' '+value);parent.append(label)});
 }
 choices($('#attendance'),'attendance','radio',w.answers);choices($('#drinks'),'drinks','checkbox',w.drinks);
-form.onchange=()=>{const plus=form.elements.attendance.value==='1';$('#plus').hidden=!plus;form.elements.guest.disabled=!plus;form.elements.guest.required=plus};
+form.onchange=()=>{
+ const answer=form.elements.attendance.value,plus=answer==='1',declined=answer==='2';
+ $('#plus').hidden=!plus;
+ form.elements.guest.disabled=!plus;form.elements.guest.required=plus;
+ $('#drinks').hidden=declined;
+ $('#drinks').disabled=declined;
+ $('#food-question').hidden=declined;
+ form.elements.food.disabled=declined;
+};
 form.onchange();
-$('#consent span').textContent=w.consent;
-// Только явный HTTPS endpoint или одноимённая функция на Netlify.
 let endpoint='';
-try {if(w.endpoint && new URL(w.endpoint).protocol==='https:')endpoint=w.endpoint;}catch{}
-if(!endpoint && location.hostname.endsWith('.netlify.app'))endpoint='/.netlify/functions/rsvp';
-$('#show').hidden=!endpoint;
+try {
+ const candidate=new URL(w.rsvpEndpoint||'');
+ if(candidate.protocol==='https:' && !candidate.username && !candidate.password && candidate.pathname==='/rsvp')endpoint=candidate.href;
+}catch{}
+$('#show').hidden=false;
 $('#rsvp-setup').hidden=Boolean(endpoint);
+$('#rsvp-mode').textContent='Автоматическая отправка пока не подключена. Сообщите о присутствии координатору.';
+const submitButton=form.querySelector('button[type="submit"]');
+if(!endpoint){
+ submitButton.textContent='Отправка пока недоступна';
+ submitButton.disabled=true;
+}
 
 let submitting=false;
 form.onsubmit=async event=>{
-  event.preventDefault();
-  if(submitting || !endpoint || !form.reportValidity())return;
-  const data=new FormData(form),button=form.querySelector('button');
-  const payload={name:data.get('name').trim(),attendance:w.answers[Number(data.get('attendance'))],
-    guest:data.get('guest')||'',drinks:data.getAll('drinks').map(i=>w.drinks[Number(i)]),
-    food:data.get('food')||'',wishes:data.get('wishes')||'',consent:data.get('consent')==='on',website:data.get('website')||''};
-  submitting=true;button.disabled=true;status.textContent='Отправляем анкету…';
-  try{
-    const response=await fetch(endpoint,{method:'POST',signal:AbortSignal.timeout(15000),
-      headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    if(!response.ok || !(await response.json()).delivered)throw new Error();
-    form.reset();form.onchange();status.textContent='Спасибо! Ваш ответ успешно отправлен организаторам.';
-  }catch{
-    status.textContent='Сейчас отправка недоступна. Ваши ответы остались в форме. Попробуйте позже или свяжитесь с организатором.';
-  }finally{button.disabled=false;submitting=false}
+ event.preventDefault();
+ if(submitting || !form.reportValidity())return;
+ if(!endpoint){
+   status.textContent='Автоматическая отправка пока недоступна. Свяжитесь с координатором.';
+   return;
+ }
+ const data=new FormData(form);
+ const payload={name:data.get('name').trim(),attendance:w.answers[Number(data.get('attendance'))],
+   guest:data.get('guest')||'',drinks:data.getAll('drinks').map(i=>w.drinks[Number(i)]),
+   food:data.get('food')||'',wishes:data.get('wishes')||'',website:data.get('website')||''};
+ submitting=true;submitButton.disabled=true;status.textContent='Отправляем анкету…';
+ try{
+   const response=await fetch(endpoint,{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   if(!response.ok || !(await response.json()).delivered)throw new Error();
+   form.reset();form.onchange();
+   status.textContent='Спасибо! Ваш ответ успешно отправлен координатору.';
+ }catch{
+   status.textContent='Сейчас отправка недоступна. Ваши ответы остались в форме. Попробуйте позже или свяжитесь с координатором.';
+ }finally{submitting=false;submitButton.disabled=false}
 };
+const inspiration=$('#inspiration'), inspirationTrack=$('#inspiration-track');
+if(inspiration && inspirationTrack){
+ const cards=Array.from(inspirationTrack.querySelectorAll('.inspiration-card'));
+ const previous=inspiration.querySelector('.inspiration-nav.prev'),next=inspiration.querySelector('.inspiration-nav.next'),empty=$('#inspiration-empty');
+ let loaded=false,pending=cards.length;
+ const update=()=>{
+  const visible=cards.some(card=>!card.hidden);
+  previous.disabled=!visible||inspirationTrack.scrollLeft<=2;
+  next.disabled=!visible||inspirationTrack.scrollLeft+inspirationTrack.clientWidth>=inspirationTrack.scrollWidth-2;
+  empty.hidden=pending>0||visible;
+ };
+ const move=direction=>{
+  const card=cards.find(card=>!card.hidden);if(!card)return;
+  const step=card.getBoundingClientRect().width+parseFloat(getComputedStyle(inspirationTrack).gap||'0');
+  inspirationTrack.scrollBy({left:step*direction,behavior:reduced.matches?'auto':'smooth'});
+ };
+ previous.addEventListener('click',()=>move(-1));next.addEventListener('click',()=>move(1));
+ inspirationTrack.addEventListener('scroll',update,{passive:true});
+ inspirationTrack.addEventListener('keydown',event=>{
+  if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+   event.preventDefault();move(event.key==='ArrowLeft'?-1:1);
+  }
+ });
+ window.addEventListener('resize',update);
+ inspiration.addEventListener('toggle',()=>{
+  if(!inspiration.open)return;
+  if(!loaded){
+   loaded=true;
+   cards.forEach(card=>{
+    const img=card.querySelector('img');
+    img.addEventListener('load',()=>{card.hidden=false;pending--;update()},{once:true});
+    img.addEventListener('error',()=>{pending--;update()},{once:true});
+    img.src=img.dataset.src;
+   });
+  }
+  update();
+ });
+ update();
+}
 const observer=typeof IntersectionObserver==='undefined'?{observe(){}}:new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('entered');observer.unobserve(e.target)}}));
 document.querySelectorAll('figure,.notes article,ol li').forEach(el=>observer.observe(el));
-const loader=$('#loader'), progress=loader.querySelector('progress'), started=performance.now();
+const loader=$('#loader'),progress=loader.querySelector('progress'),skip=$('#loader-skip'),waterfall=$('#photo-waterfall');
+const photos=Array.isArray(w.loaderPhotos)?w.loaderPhotos:[];
+if(photos.length){
+ const lanes=matchMedia('(max-width:600px)').matches?3:5;
+ for(let lane=0;lane<lanes;lane++){
+  const column=document.createElement('div');column.className='waterfall-lane';
+  column.style.setProperty('--fall-duration',(25+lane%3*4)+'s');
+  column.style.setProperty('--fall-delay',(-lane*4-3)+'s');
+  const strip=document.createElement('div');strip.className='waterfall-strip';
+  for(let copy=0;copy<2;copy++){
+   const group=document.createElement('div');group.className='waterfall-group';
+   const count=Math.ceil(photos.length/lanes)+2;
+   for(let i=0;i<count;i++){
+    const image=new Image();image.alt='';image.decoding='async';image.src=photos[(lane+i*lanes)%photos.length];
+    image.onerror=()=>{image.onerror=null;image.src='coast-600.webp';};
+    group.append(image);
+   }
+   strip.append(group);
+  }
+  column.append(strip);waterfall.append(column);
+ }
+}
+let loadingStart=performance.now(),loadingFrom=0,loadingValue=0;
+let loadingDuration=Math.max(100,Number(w.loadingDurationMs)||18000);
 $('.envelope').disabled=true;
-const loadingDuration = reduced.matches ? 100 : w.loadingDurationMs;
+skip.addEventListener('click',()=>{loadingFrom=loadingValue;loadingStart=performance.now();loadingDuration=Math.max(50,Number(w.loadingSkipMs)||350);loader.classList.add('accelerated');skip.disabled=true;});
 function loadFrame(now){
- const value=Math.min(100,Math.floor((now-started)*100/loadingDuration));
- progress.value=value;loader.querySelector('strong').textContent=value+'%';
- if(value<100)requestAnimationFrame(loadFrame);
- else setTimeout(()=>{loader.classList.add('dissolve');musicButton.hidden=!w.audio; setTimeout(()=>{loader.hidden=true;$('.envelope').disabled=false},reduced.matches?0:1000)},reduced.matches?0:250);
+ loadingValue=Math.min(100,loadingFrom+(100-loadingFrom)*Math.max(0,now-loadingStart)/loadingDuration);
+ const value=Math.floor(loadingValue);progress.value=value;loader.querySelector('strong').textContent=value+'%';
+ if(loadingValue<100)requestAnimationFrame(loadFrame);
+ else{skip.disabled=true;loader.classList.add('dissolve');musicButton.hidden=!playlist.length;setTimeout(()=>{loader.hidden=true;waterfall.replaceChildren();$('.envelope').disabled=false},reduced.matches?0:loader.classList.contains('accelerated')?200:1000);}
 }
 requestAnimationFrame(loadFrame);
 const reveal=typeof IntersectionObserver==='undefined'?{observe(el){el.classList.add('visible')}}:new IntersectionObserver(entries=>entries.forEach(entry=>{
@@ -163,9 +286,6 @@ async function typesetHeadings() {
   metrics.font = '100px Ekaterina';
   const ns = 'http://www.w3.org/2000/svg';
   function line(text) {
-    if(text==='Организатор'){
-      const image=new Image();image.src='organizer-title.webp';image.alt='';image.className='organizer-ink';return image;
-    }
     const m = metrics.measureText(text);
     const x = -m.actualBoundingBoxLeft - 5, y = -m.actualBoundingBoxAscent - 5;
     const width = m.actualBoundingBoxRight - x + 5;

@@ -1,0 +1,23 @@
+{
+  "name": "wedding-rsvp-prod",
+  "main": "../rsvp-worker.mjs",
+  "compatibility_date": "2026-04-23",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "RSVP_STAGE": "PROD"
+  },
+  "ratelimits": [
+    {
+      "name": "RSVP_LIMITER",
+      "namespace_id": "12702",
+      "simple": {
+        "limit": 8,
+        "period": 60
+      }
+    }
+  ],
+  "observability": {
+    "enabled": false
+  }
+}
