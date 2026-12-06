@@ -210,14 +210,31 @@ form.onsubmit=async event=>{
    guest:data.get('guest')||'',drinks:data.getAll('drinks').map(i=>w.drinks[Number(i)]),
    food:data.get('food')||'',wishes:data.get('wishes')||'',website:data.get('website')||''};
  submitting=true;submitButton.disabled=true;status.textContent='Отправляем анкету…';
+ const uncertain='Не удалось получить подтверждение доставки. Анкета могла уже поступить координатору. Ваши ответы сохранены в форме. Чтобы не отправлять их повторно, уточните получение у координатора.';
+ let controller=null,timeoutId=null;
  try{
-   const response=await fetch(endpoint,{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-   if(!response.ok || !(await response.json()).delivered)throw new Error();
-   form.reset();form.onchange();
-   status.textContent='Спасибо! Ваш ответ успешно отправлен координатору.';
+   if(typeof AbortController==='function'){
+     controller=new AbortController();
+     timeoutId=setTimeout(()=>controller.abort(),35000);
+   }
+   const response=await fetch(endpoint,{method:'POST',...(controller?{signal:controller.signal}:{}),headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   let result=null;
+   try{result=await response.json()}catch{}
+   if(response.ok && result?.delivered===true){
+     // Delivery is confirmed independently of any subsequent form UI operation.
+     try{form.reset();form.onchange()}catch{}
+     status.textContent='Спасибо! Ваш ответ успешно отправлен координатору.';
+   }else if(result?.delivered===false && [400,403,404,405,413,415,429,503].includes(response.status)){
+     status.textContent=response.status===400?'Проверьте заполнение анкеты. Ваши ответы сохранены в форме.':response.status===429?'Слишком много попыток отправки. Ваши ответы сохранены в форме. Попробуйте позже.':'Отправка не выполнена. Ваши ответы сохранены в форме. Попробуйте позже или свяжитесь с координатором.';
+   }else{
+     status.textContent=uncertain;
+   }
  }catch{
-   status.textContent='Сейчас отправка недоступна. Ваши ответы остались в форме. Попробуйте позже или свяжитесь с координатором.';
- }finally{submitting=false;submitButton.disabled=false}
+   status.textContent=uncertain;
+ }finally{
+   if(timeoutId!==null)clearTimeout(timeoutId);
+   submitting=false;submitButton.disabled=false;
+ }
 };
 const inspiration=$('#inspiration'), inspirationTrack=$('#inspiration-track');
 if(inspiration && inspirationTrack){
