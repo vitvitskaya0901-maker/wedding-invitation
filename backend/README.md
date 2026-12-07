@@ -18,3 +18,24 @@ Binding RSVP_LIMITER обязателен. Rate limit 8 запросов/60 се
 - https://developers.cloudflare.com/workers/configuration/secrets/
 - https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/
 - https://core.telegram.org/bots/api
+
+## Диагностика v2.3.13
+
+- Форма передаёт случайный технический rid в query string (не персональные данные); старый Worker игнорирует параметр. OPTIONS и POST можно сопоставить по URL/rid; новые структурированные события содержат requestId. Код на экране и отчёт можно скопировать. Отчёт не включает ответы, IP, токены или URL с данными пользователя. Запрос проверки GET /rsvp?probe=1&rid=... не отправляет анкету, не проверяет Telegram и не расходует лимит POST. Старый Worker может ответить 405 — это подтверждает доступность HTTP.
+- В Observability найдите ID из отчёта, раскройте RSVP_RECEIVED, RSVP_VALIDATED, RSVP_TELEGRAM_START, RSVP_TELEGRAM_RESULT, RSVP_RESPONSE. В старом Worker ищите rid в invocation URL. Сопоставьте UTC, статус и telegramMessageId при успешной доставке. Если нет OPTIONS/POST, проверьте фильтры, выборку, сеть, DNS, браузер и доступность workers.dev. Отсутствие лога не доказывает конкретную сетевую причину.
+- NET_NO_RESPONSE не различает DNS, CORS, блокировку и разрыв связи; CLIENT_TIMEOUT означает превышение клиентского ожидания; RESPONSE_INVALID — непонятный ответ. HTTP_502 может означать неопределённую доставку. Повторять автоматически нельзя. Проверка соединения не доказывает, что POST или Telegram работают.
+- Observability включён в backend/dev/wrangler.jsonc (100% sampling, invocation logs и persistence). Автоматические invocation logs Cloudflare могут содержать IP/headers; ограничьте доступ, сроки хранения и скрывайте их перед передачей. Не включайте запись тел запросов, токенов или ответов гостей.
+- Worker общий для DEV и PROD и может автоматически обновиться при push develop; код совместим со старой формой и сохраняет действующие секреты, CORS, лимит и формат Telegram-сообщений. Проверьте Cloudflare Deployments отдельно от GitHub Pages. Не отправляйте реальные пробные анкеты без согласования. Долговременное хранение анкет/идемпотентность и резервный API не реализованы.
+
+## Клиентские события v2.3.14
+
+- POST /diagnostics принимает не более шести технических событий (до 4096 байт), text/plain для простой CORS-передачи. Origin строго ограничен; отдельный ключ diag:IP в существующем rate-limit binding не расходует лимит отправки анкет. Схема проверяется и логируются только разрешённые поля, а не произвольное тело запроса. События клиента не являются доказательством доставки и помечены browser_unverified.
+- START и FINISH передаются автоматически, связь по requestId. Сбои отмечены console.error. Очередь sessionStorage: до 12 событий, 30 минут, до 3 попыток, ограниченный повтор при доступной сети. Никаких ответов анкет в очереди; повторяется только диагностика, никогда не сама анкета. При закрытии вкладки или длительной недоступности Cloudflare доставка диагностики не гарантируется. Отчёт и кнопка копирования сохранены как резерв.
+- Подробное объяснение причины и исходные технические поля доступны гостю; NET_NO_RESPONSE не различает DNS, CORS и блокировку. Не отправляйте токены и персональные данные в логи. Worker общий; проверьте отдельный деплой Cloudflare.
+
+## Единое представление логов v2.3.15
+
+- Все собственные события RSVP содержат `message` (название, код, HTTP и длительность при наличии), `level`, `component` (CLIENT / WORKER / TELEGRAM), `operation` (SUBMIT / PROBE / OTHER), `requestId`, `httpStatus` и `durationMs`. Для OPTIONS operation=SUBMIT. Старые поля `http`, `status`, `telegramStatus`, `clientElapsedMs`, `elapsedMs`, `reportedWorker` сохранены. HTTP относится к указанному компоненту; длительность WORKER/TELEGRAM — накопленное время от входа в Worker, CLIENT — ожидание браузера. Null означает, что измерение или статус отсутствуют. Исторические записи не меняются.
+- INFO: обычные события, успешные операции и штатный GET /favicon.ico с 404; WARN: отклонённые запросы 4xx, валидация, rate limit, неизвестный путь; ERROR: 5xx, ошибки Telegram, тайм-ауты и ошибки браузера без подтверждения. Код PATH_NOT_FOUND и HTTP 404 сохраняются. Уровень определяется через console.info / console.warn / console.error. Клиентские события по-прежнему browser_unverified.
+- Для сохранённого запроса Observability отфильтруйте service=wedding-rsvp-dev и наличие собственного поля event, добавьте message, level, component, operation, requestId, httpStatus, durationMs, code и clientVersion/workerVersion. Старые события могут не иметь новых полей. Invocation logs продолжают собираться отдельно.
+- Изменён формат журналов, а не контракт /rsvp или /diagnostics, лимиты, тайм-ауты, схема анкеты или интеграция Telegram. Предыдущие версии клиента совместимы. Cloudflare автоматически развёртывает общий Worker из develop при настроенной интеграции; подтверждение активной версии производится отдельно.
