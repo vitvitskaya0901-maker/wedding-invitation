@@ -3,13 +3,30 @@ const allowedOrigin='https://vitvitskaya0901-maker.github.io';
 const attendance=['Буду с вами в этот важный день','Буду с вами в этот день +1','Меня не будет рядом физически, но душой я остаюсь с вами','Очень хочу прийти, постараюсь дать ответ чуть позже'];
 const drinks=['Шампанское','Вино','Виски','Водка','Безалкогольная свежесть'];
 const string=(v,max)=>typeof v==='string' && v.length<=max;
-const workerVersion='2.3.14';
+const workerVersion='2.3.15';
 const validId=/^[a-zA-Z0-9-]{8,64}$/;
 const clientCodes=new Set(["PENDING","DELIVERED","NET_OFFLINE","NET_NO_RESPONSE","CLIENT_TIMEOUT","RESPONSE_INVALID","RESPONSE_UNCONFIRMED","CLIENT_ERROR","PROBE_OK","PROBE_LEGACY_REACHABLE","VALIDATION_NAME","VALIDATION_ATTENDANCE","VALIDATION_GUEST","VALIDATION_TEXT","VALIDATION_DRINKS","VALIDATION_HONEYPOT","VALIDATION_DECLINED","RATE_LIMITED","RATE_LIMIT_UNAVAILABLE","CONFIG_UNAVAILABLE","TELEGRAM_TIMEOUT","TELEGRAM_NETWORK","TELEGRAM_REJECTED","TELEGRAM_RESPONSE_INVALID","ORIGIN_DENIED","BODY_INVALID","BODY_MISSING","BODY_TOO_LARGE","CONTENT_TYPE","METHOD_NOT_ALLOWED","PATH_NOT_FOUND"]);
 const serverCodes=new Set(["PENDING","DELIVERED","NET_OFFLINE","NET_NO_RESPONSE","CLIENT_TIMEOUT","RESPONSE_INVALID","RESPONSE_UNCONFIRMED","CLIENT_ERROR","PROBE_OK","PROBE_LEGACY_REACHABLE","VALIDATION_NAME","VALIDATION_ATTENDANCE","VALIDATION_GUEST","VALIDATION_TEXT","VALIDATION_DRINKS","VALIDATION_HONEYPOT","VALIDATION_DECLINED","RATE_LIMITED","RATE_LIMIT_UNAVAILABLE","CONFIG_UNAVAILABLE","TELEGRAM_TIMEOUT","TELEGRAM_NETWORK","TELEGRAM_REJECTED","TELEGRAM_RESPONSE_INVALID","ORIGIN_DENIED","BODY_INVALID","BODY_MISSING","BODY_TOO_LARGE","CONTENT_TYPE","METHOD_NOT_ALLOWED","PATH_NOT_FOUND","PROBE_OK","CORS_OK"]);
 const diagStatus=v=>v===null||(Number.isInteger(v)&&v>=100&&v<=599);
 const diagVersion=v=>v===null||(typeof v==='string'&&/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v));
 const diagCode=v=>typeof v==='string'&&(clientCodes.has(v)||/^(?:HTTP|PROBE_HTTP)_[1-5]\d\d$/.test(v));
+// Keep the old fields for saved queries; provide a common, readable schema for new events.
+const telegramFailures=new Set(['TELEGRAM_TIMEOUT','TELEGRAM_NETWORK','TELEGRAM_REJECTED','TELEGRAM_RESPONSE_INVALID']);
+function writeLog(level,row){
+ const message=[row.event,row.code,Number.isInteger(row.httpStatus)?'HTTP '+row.httpStatus:null,Number.isFinite(row.durationMs)?row.durationMs+' ms':null].filter(Boolean).join(' | ');
+ console[level](JSON.stringify({...row,level,message}));
+}
+function clientLogLevel(row){
+ if(row.phase!=='FINISH'||['DELIVERED','PROBE_OK','PROBE_LEGACY_REACHABLE'].includes(row.code))return 'info';
+ if((/^HTTP_4\d\d$/.test(row.code)||/^PROBE_HTTP_4\d\d$/.test(row.code))&&!telegramFailures.has(row.serverCode))return 'warn';
+ return 'error';
+}
+function serverLogLevel(event,fields,path){
+ if(telegramFailures.has(fields.code)||fields.status>=500)return 'error';
+ if(fields.code==='PATH_NOT_FOUND'&&path==='/favicon.ico')return 'info';
+ if(fields.status>=400)return 'warn';
+ return 'info';
+}
 async function clientDiagnostics(request,env,headers,origin){
  const deny=status=>new Response(null,{status,headers});
  if(origin!==allowedOrigin)return deny(403);
@@ -32,7 +49,7 @@ async function clientDiagnostics(request,env,headers,origin){
   if(e.phase==='START'&&e.code!=='PENDING'||e.phase==='FINISH'&&e.code==='PENDING')return deny(400);
   rows.push({event:e.kind==='probe'?(e.phase==='START'?'CLIENT_PROBE_STARTED':'CLIENT_PROBE_FINISHED'):(e.phase==='START'?'CLIENT_SUBMIT_STARTED':'CLIENT_SUBMIT_FINISHED'),source:'browser_unverified',requestId:e.rid,kind:e.kind,phase:e.phase,code:e.code,http:e.http,serverCode:e.serverCode,reportedWorker:e.worker,clientVersion:e.client,environment:e.environment,platform:e.platform,online:e.online,clientElapsedMs:e.ms,clientTime:e.at});
  }
- for(const row of rows){const level=row.phase==='FINISH'&&!['DELIVERED','PROBE_OK','PROBE_LEGACY_REACHABLE'].includes(row.code)?'error':'log';console[level](JSON.stringify(row))}
+ for(const row of rows)writeLog(clientLogLevel(row),{...row,component:'CLIENT',operation:row.kind==='probe'?'PROBE':'SUBMIT',httpStatus:row.http,durationMs:row.clientElapsedMs,workerVersion});
  return deny(204);
 }
 export default {
@@ -44,7 +61,12 @@ export default {
   const headers={'Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'};
   if(origin===allowedOrigin)headers['Access-Control-Allow-Origin']=origin;
   // Never log raw request/response bodies, bot token, guest names, IP or exception text.
-  const log=(event,fields={})=>{const level=(fields.status>=400||['TELEGRAM_TIMEOUT','TELEGRAM_NETWORK','TELEGRAM_REJECTED','TELEGRAM_RESPONSE_INVALID'].includes(fields.code))?'error':'log';console[level](JSON.stringify({event,requestId,workerVersion,method:request.method,elapsedMs:Date.now()-started,...fields}));};
+  const operation=url.pathname==='/rsvp'?(request.method==='GET'&&url.searchParams.get('probe')==='1'?'PROBE':'SUBMIT'):'OTHER';
+  const log=(event,fields={})=>{
+   const component=event.startsWith('RSVP_TELEGRAM_')?'TELEGRAM':'WORKER';
+   const elapsedMs=Date.now()-started;
+   writeLog(serverLogLevel(event,fields,url.pathname),{event,requestId,workerVersion,method:request.method,elapsedMs,...fields,component,operation,httpStatus:fields.status??fields.telegramStatus??null,durationMs:elapsedMs});
+  };
   const reply=(status,code,data={delivered:false})=>{log('RSVP_RESPONSE',{status,code});return Response.json({...data,code,requestId,workerVersion},{status,headers})};
   if(url.pathname==='/diagnostics')return clientDiagnostics(request,env,headers,origin);
   if(url.pathname!=='/rsvp')return reply(404,'PATH_NOT_FOUND');

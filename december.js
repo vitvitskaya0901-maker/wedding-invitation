@@ -198,7 +198,7 @@ if(!endpoint){
 }
 
 const diagnostics=$('#rsvp-diagnostics'),probeButton=$('#rsvp-probe'),probeStatus=$('#rsvp-probe-status'),report=$('#rsvp-report'),copyButton=$('#rsvp-copy'),copyStatus=$('#rsvp-copy-status');
-const rsvpClientVersion='2.3.14';
+const rsvpClientVersion='2.3.15';
 const diagnosticCodes=/^[A-Z][A-Z0-9_]{0,47}$/;
 let lastAttempt=null,lastProbe=null,submitting=false,probing=false;
 function rsvpId(){
