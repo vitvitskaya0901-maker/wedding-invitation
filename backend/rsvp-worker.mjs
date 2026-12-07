@@ -3,7 +3,7 @@ const allowedOrigin='https://vitvitskaya0901-maker.github.io';
 const attendance=['Буду с вами в этот важный день','Буду с вами в этот день +1','Меня не будет рядом физически, но душой я остаюсь с вами','Очень хочу прийти, постараюсь дать ответ чуть позже'];
 const drinks=['Шампанское','Вино','Виски','Водка','Безалкогольная свежесть'];
 const string=(v,max)=>typeof v==='string' && v.length<=max;
-const workerVersion='2.3.15';
+const workerVersion='2.3.16';
 const validId=/^[a-zA-Z0-9-]{8,64}$/;
 const clientCodes=new Set(["PENDING","DELIVERED","NET_OFFLINE","NET_NO_RESPONSE","CLIENT_TIMEOUT","RESPONSE_INVALID","RESPONSE_UNCONFIRMED","CLIENT_ERROR","PROBE_OK","PROBE_LEGACY_REACHABLE","VALIDATION_NAME","VALIDATION_ATTENDANCE","VALIDATION_GUEST","VALIDATION_TEXT","VALIDATION_DRINKS","VALIDATION_HONEYPOT","VALIDATION_DECLINED","RATE_LIMITED","RATE_LIMIT_UNAVAILABLE","CONFIG_UNAVAILABLE","TELEGRAM_TIMEOUT","TELEGRAM_NETWORK","TELEGRAM_REJECTED","TELEGRAM_RESPONSE_INVALID","ORIGIN_DENIED","BODY_INVALID","BODY_MISSING","BODY_TOO_LARGE","CONTENT_TYPE","METHOD_NOT_ALLOWED","PATH_NOT_FOUND"]);
 const serverCodes=new Set(["PENDING","DELIVERED","NET_OFFLINE","NET_NO_RESPONSE","CLIENT_TIMEOUT","RESPONSE_INVALID","RESPONSE_UNCONFIRMED","CLIENT_ERROR","PROBE_OK","PROBE_LEGACY_REACHABLE","VALIDATION_NAME","VALIDATION_ATTENDANCE","VALIDATION_GUEST","VALIDATION_TEXT","VALIDATION_DRINKS","VALIDATION_HONEYPOT","VALIDATION_DECLINED","RATE_LIMITED","RATE_LIMIT_UNAVAILABLE","CONFIG_UNAVAILABLE","TELEGRAM_TIMEOUT","TELEGRAM_NETWORK","TELEGRAM_REJECTED","TELEGRAM_RESPONSE_INVALID","ORIGIN_DENIED","BODY_INVALID","BODY_MISSING","BODY_TOO_LARGE","CONTENT_TYPE","METHOD_NOT_ALLOWED","PATH_NOT_FOUND","PROBE_OK","CORS_OK"]);
@@ -13,8 +13,11 @@ const diagCode=v=>typeof v==='string'&&(clientCodes.has(v)||/^(?:HTTP|PROBE_HTTP
 // Keep the old fields for saved queries; provide a common, readable schema for new events.
 const telegramFailures=new Set(['TELEGRAM_TIMEOUT','TELEGRAM_NETWORK','TELEGRAM_REJECTED','TELEGRAM_RESPONSE_INVALID']);
 function writeLog(level,row){
- const message=[row.event,row.code,Number.isInteger(row.httpStatus)?'HTTP '+row.httpStatus:null,Number.isFinite(row.durationMs)?row.durationMs+' ms':null].filter(Boolean).join(' | ');
- console[level](JSON.stringify({...row,level,message}));
+ // The same application ID is used by OPTIONS, POST, Telegram and browser telemetry.
+ // Keep requestId for compatibility; rsvpId avoids ambiguity with $metadata.requestId.
+ const rsvpId=row.requestId;
+ const message='['+rsvpId.slice(0,8)+'] '+[row.event,row.code,Number.isInteger(row.httpStatus)?'HTTP '+row.httpStatus:null,Number.isFinite(row.durationMs)?row.durationMs+' ms':null].filter(Boolean).join(' | ');
+ console[level](JSON.stringify({...row,rsvpId,level,message}));
 }
 function clientLogLevel(row){
  if(row.phase!=='FINISH'||['DELIVERED','PROBE_OK','PROBE_LEGACY_REACHABLE'].includes(row.code))return 'info';
